@@ -1,0 +1,4020 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NeXo PLAYER</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<style>
+  :root {
+    --bg-app: #0c1015;
+    --bg-rail: #171c22;
+    --bg-groups: #13181e;
+    --bg-epg: #192028;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.16);
+    --focus-bg: #263342;
+    --focus-text: #f8fafc;
+    --action-btn-bg: #243140;
+    --action-btn-border: rgba(255, 255, 255, 0.14);
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+    --border-line: rgba(255, 255, 255, 0.08);
+    --rail-width: 58px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow-y: hidden;
+    overflow-x: auto;
+    overscroll-behavior-y: none;
+    background: var(--bg-app);
+    color: var(--text-main);
+  }
+
+  button, input, select {
+    touch-action: manipulation;
+  }
+
+  .tv-focused {
+    outline: 2px solid var(--accent) !important;
+    outline-offset: -2px;
+    background: var(--focus-bg) !important;
+    color: var(--focus-text) !important;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+  }
+
+  .app-shell {
+    width: 100%;
+    min-width: 680px;
+    height: 100%;
+    display: grid;
+    grid-template-columns: var(--rail-width) minmax(175px, 245px) 1fr;
+    background: var(--bg-app);
+    transition: grid-template-columns 0.16s ease;
+  }
+
+  .app-shell.dragging-rail {
+    transition: none;
+    user-select: none;
+  }
+
+  /* Sol Dikey Menü */
+  .left-rail {
+    position: relative;
+    background: var(--bg-rail);
+    border-right: 1px solid var(--border-line);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 14px 8px;
+    z-index: 25;
+    overflow: hidden;
+  }
+
+  .rail-drag-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 12px;
+    height: 100%;
+    cursor: ew-resize;
+    touch-action: none;
+    background: transparent;
+    z-index: 30;
+  }
+
+  .rail-drag-handle:hover,
+  .app-shell.dragging-rail .rail-drag-handle {
+    background: rgba(56, 189, 248, 0.28);
+  }
+
+  .brand-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px 14px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .brand-mark {
+    font-size: 21px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+    color: var(--text-main);
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .brand-sub {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .app-shell.rail-collapsed .brand-sub,
+  .app-shell.rail-collapsed .rail-label {
+    display: none;
+  }
+
+  .app-shell.rail-collapsed .brand-box {
+    justify-content: center;
+    padding: 4px 4px 14px;
+  }
+
+  .app-shell.rail-collapsed .rail-btn {
+    justify-content: center;
+    padding: 10px 6px;
+    gap: 0;
+  }
+
+  .rail-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .rail-btn {
+    width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: #e2e8f0;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .rail-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rail-btn svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    transition: transform 0.16s ease;
+  }
+
+  .app-shell.rail-collapsed .rail-btn svg {
+    transform: scale(1.08);
+  }
+
+  .rail-btn.active {
+    background: var(--focus-bg);
+    color: var(--focus-text);
+    border-color: rgba(255, 255, 255, 0.14);
+    font-weight: 800;
+  }
+
+  /* Orta Sütun: Kategoriler */
+  .groups-column {
+    background: var(--bg-groups);
+    border-right: 1px solid var(--border-line);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .groups-header {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--border-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .playlist-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mini-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2px 7px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  .group-list {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: auto;
+    padding: 6px 0 18px;
+  }
+
+  .group-item {
+    width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    color: #cbd5e1;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  .group-item:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .group-item.active {
+    background: var(--focus-bg);
+    color: var(--focus-text);
+    border-color: rgba(255, 255, 255, 0.14);
+    font-weight: 800;
+  }
+
+  .group-item .grp-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .group-item .grp-cnt {
+    font-size: 11px;
+    opacity: 0.78;
+    flex-shrink: 0;
+  }
+
+  /* Sağ Ana Alan */
+  .main-stage {
+    background: var(--bg-epg);
+    display: grid;
+    grid-template-rows: 220px 1fr;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .top-preview-panel {
+    display: grid;
+    grid-template-columns: minmax(220px, 340px) 1fr;
+    gap: 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-line);
+    background: linear-gradient(180deg, #171d24 0%, #13181e 100%);
+    position: relative;
+  }
+
+  .preview-video-box {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #06080b;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid var(--border-line);
+  }
+
+  .preview-video-box.fullscreen-box {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 95;
+    border-radius: 0;
+  }
+
+  .preview-video-box video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #000;
+  }
+
+  .program-info-box {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    min-width: 0;
+    padding-top: 2px;
+  }
+
+  .program-top-bar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .program-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1.2;
+  }
+
+  .program-meta-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #cbd5e1;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .fav-star-btn {
+    background: none;
+    border: none;
+    color: #f8fafc;
+    font-size: 17px;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .program-time-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #cbd5e1;
+  }
+
+  .program-progress-bar {
+    width: 64px;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .program-progress-fill {
+    height: 100%;
+    width: 50%;
+    background: #e2e8f0;
+  }
+
+  .program-desc {
+    margin-top: 8px;
+    font-size: 12.5px;
+    line-height: 1.38;
+    color: #cbd5e1;
+    overflow-y: auto;
+    max-height: 110px;
+  }
+
+  /* Tanı Katmanı */
+  #diagnosticsOverlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(9, 13, 18, 0.96);
+    z-index: 25;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 10px;
+    text-align: center;
+  }
+
+  .diag-title { color: var(--accent); font-size: 12px; font-weight: 800; margin-bottom: 3px; }
+  .diag-msg { color: #f87171; font-size: 11px; font-weight: 700; margin-bottom: 2px; }
+  .diag-code { font-family: monospace; font-size: 10px; color: #e2e8f0; margin-bottom: 3px; }
+  .diag-reason { font-size: 10px; color: var(--text-muted); margin-bottom: 7px; }
+  .diag-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+  .diag-btns button {
+    background: var(--action-btn-bg);
+    color: #fff;
+    border: 1px solid var(--action-btn-border);
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Alt Kanallar + 2 Program Alanı */
+  .epg-section {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    overflow: auto;
+    position: relative;
+  }
+
+  .epg-scroll-track {
+    min-width: 520px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    position: relative;
+  }
+
+  .epg-header-row {
+    display: grid;
+    grid-template-columns: minmax(170px, 250px) 1fr 1fr;
+    align-items: center;
+    padding: 7px 12px;
+    gap: 8px;
+    border-bottom: 1px solid var(--border-line);
+    background: #151b22;
+    font-size: 12px;
+    font-weight: 700;
+    color: #cbd5e1;
+    flex-shrink: 0;
+  }
+
+  .epg-date-label {
+    color: #e2e8f0;
+    font-weight: 800;
+  }
+
+  .epg-time-slot {
+    padding-left: 8px;
+  }
+
+  .epg-rows {
+    flex: 1;
+    overflow-y: auto;
+    position: relative;
+  }
+
+  .epg-channel-row {
+    display: grid;
+    grid-template-columns: minmax(170px, 250px) 1fr 1fr;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px 12px;
+    gap: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .epg-channel-row:hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .epg-channel-row.active-row {
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .epg-ch-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding-right: 6px;
+  }
+
+  .epg-ch-num {
+    width: 22px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #94a3b8;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .epg-ch-logo {
+    width: 34px;
+    height: 24px;
+    object-fit: contain;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 4px;
+    padding: 2px;
+    flex-shrink: 0;
+  }
+
+  .epg-ch-fallback {
+    width: 34px;
+    height: 24px;
+    border-radius: 4px;
+    background: #232d3b;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #cbd5e1;
+    font-size: 9px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+
+  .epg-ch-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .prog-box {
+    background: #1f2833;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 10px;
+    border-radius: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .prog-box.now-box {
+    background: var(--focus-bg);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: var(--focus-text);
+    font-weight: 800;
+  }
+
+  .prog-box.next-box {
+    background: #1b232d;
+    border-color: rgba(255, 255, 255, 0.07);
+    color: #cbd5e1;
+    font-weight: 600;
+  }
+
+  .prog-box.empty-epg {
+    color: #64748b;
+    font-style: italic;
+    font-weight: 500;
+  }
+
+  .status-banner {
+    margin: 14px;
+    padding: 20px;
+    border-radius: 8px;
+    background: #141b22;
+    border: 1px solid var(--border-line);
+    color: #e2e8f0;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  /* Modallar */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 12, 0.88);
+    z-index: 200;
+    justify-content: center;
+    align-items: center;
+    padding: 14px;
+  }
+
+  .modal-backdrop.open { display: flex; }
+
+  .modal-card {
+    background: #161d24;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    width: 100%;
+    max-width: 600px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border-line);
+    background: #12171d;
+  }
+
+  .modal-header h2 {
+    font-size: 16px;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  .closeBtn {
+    background: var(--action-btn-bg);
+    border: 1px solid var(--action-btn-border);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .modal-body {
+    padding: 14px 18px 20px;
+    overflow-y: auto;
+  }
+
+  .settings-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .s-tab {
+    background: #1e2732;
+    color: #cbd5e1;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .s-tab.active {
+    background: var(--focus-bg);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: var(--focus-text);
+  }
+
+  /* Açılır/Kapanır Ayar Butonları */
+  .accordion-trigger {
+    width: 100%;
+    background: #1c2530;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 7px;
+    color: #f8fafc;
+    padding: 10px 12px;
+    margin-top: 8px;
+    font-size: 12.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .accordion-trigger:hover {
+    background: #232f3d;
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  .accordion-arrow {
+    font-size: 11px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .accordion-panel {
+    display: none;
+    padding: 6px 2px 10px;
+  }
+
+  .accordion-panel.open {
+    display: block;
+  }
+
+  .field-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+    display: block;
+  }
+
+  .modal-input {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 7px;
+    border: 1px solid #2b3746;
+    background: #0d1217;
+    color: #fff;
+    font-size: 12.5px;
+    margin-bottom: 10px;
+    outline: none;
+  }
+
+  .modal-input:focus { border-color: var(--accent); }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .primary-btn,
+  .secondary-btn {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 7px;
+    border: 1px solid var(--action-btn-border);
+    background: var(--action-btn-bg);
+    color: #f8fafc;
+    font-weight: 800;
+    font-size: 12.5px;
+    cursor: pointer;
+    margin-bottom: 10px;
+  }
+
+  .primary-btn:hover,
+  .secondary-btn:hover {
+    background: #2d3c4e;
+  }
+
+  .pl-actions .secondary-btn {
+    width: auto;
+    padding: 7px 11px;
+    margin-bottom: 0;
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .setting-title { font-size: 13px; font-weight: 700; color: #f8fafc; }
+  .setting-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+
+  .toggle-switch {
+    width: 42px;
+    height: 22px;
+    border-radius: 999px;
+    background: #475569;
+    position: relative;
+    border: none;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .toggle-switch.on { background: var(--accent); }
+
+  .toggle-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.16s ease;
+  }
+
+  .toggle-switch.on::after { transform: translateX(20px); }
+
+  .playlist-card {
+    background: #1c2530;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 11px 12px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .playlist-card.active-pl {
+    border-color: var(--accent);
+    background: #162430;
+  }
+
+  .pl-check {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #081018;
+    font-size: 12px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .pl-name { font-size: 13.5px; font-weight: 800; color: #fff; }
+  .pl-counts { font-size: 11.5px; color: #cbd5e1; margin-top: 2px; word-break: break-all; }
+
+  .pl-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  .btn-del-sm {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .group-manage-box {
+    background: #121820;
+    border: 1px solid var(--border-line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 6px 0 6px;
+  }
+
+  .group-manage-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .group-manage-actions button {
+    background: var(--action-btn-bg);
+    color: #f1f5f9;
+    border: 1px solid var(--action-btn-border);
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .group-manage-list {
+    max-height: 210px;
+    overflow-y: auto;
+  }
+
+  #episodeList {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .ep-card {
+    background: #1e2732;
+    border: 1px solid var(--border-line);
+    border-radius: 7px;
+    padding: 10px;
+    cursor: pointer;
+  }
+
+  .ep-card:hover { border-color: var(--accent); }
+  .ep-card div:first-child { color: var(--accent); font-weight: 800; font-size: 12px; }
+
+  @media (max-width: 760px) {
+    .app-shell {
+      min-width: 0;
+      grid-template-columns: var(--rail-width) 145px 1fr;
+    }
+    .main-stage {
+      grid-template-rows: 175px 1fr;
+    }
+    .top-preview-panel {
+      grid-template-columns: 165px 1fr;
+      gap: 10px;
+      padding: 8px 10px;
+    }
+    .program-title {
+      font-size: 14px;
+    }
+    .epg-scroll-track {
+      min-width: 440px;
+    }
+    .epg-header-row,
+    .epg-channel-row {
+      grid-template-columns: 145px 1fr 1fr;
+      padding: 4px 8px;
+      gap: 6px;
+    }
+    .prog-box {
+      padding: 6px 7px;
+      font-size: 11px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell rail-collapsed" id="appShell">
+  <!-- Sol Dikey Menü -->
+  <aside class="left-rail" id="leftRail">
+    <div class="rail-drag-handle" id="railDragHandle" title="Sola çek: sadece buton • Sağa çek: genişlet"></div>
+
+    <div>
+      <div class="brand-box" id="brandToggleBtn" title="Sola/Sağa çek veya tıkla: Buton / Geniş Menü">
+        <span class="brand-mark">NeXo</span>
+        <span class="brand-sub">player</span>
+      </div>
+
+      <div class="rail-group" id="railNav">
+        <button type="button" class="rail-btn" data-section="SEARCH" title="Arama">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <span class="rail-label">Arama</span>
+        </button>
+
+        <button type="button" class="rail-btn active" data-section="LIVE" title="TV">
+          <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line></svg>
+          <span class="rail-label">TV</span>
+        </button>
+
+        <button type="button" class="rail-btn" data-section="VOD" title="Filmler">
+          <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="7" y1="4" x2="7" y2="20"></line><line x1="17" y1="4" x2="17" y2="20"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+          <span class="rail-label">Filmler</span>
+        </button>
+
+        <button type="button" class="rail-btn" data-section="SERIES" title="Diziler">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><polygon points="10 9 15 12 10 15 10 9"></polygon></svg>
+          <span class="rail-label">Diziler</span>
+        </button>
+
+        <button type="button" class="rail-btn" data-section="MY_LIST" title="Listem">
+          <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+          <span class="rail-label">Listem</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="rail-group">
+      <button type="button" class="rail-btn" id="openSettingsBtn" data-section="SETTINGS" title="Ayarlar">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l-.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        <span class="rail-label">Ayarlar</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Orta Sütun: Kategoriler -->
+  <section class="groups-column">
+    <div class="groups-header">
+      <span class="playlist-title">Kategoriler</span>
+      <span class="mini-badge" id="itemCountBadge">0</span>
+    </div>
+    <div class="group-list" id="groupList"></div>
+  </section>
+
+  <!-- Sağ Ana Alan -->
+  <main class="main-stage">
+    <div class="top-preview-panel">
+      <div class="preview-video-box" id="previewVideoBox">
+        <video id="player" controls playsinline autoplay></video>
+
+        <div id="diagnosticsOverlay">
+          <div class="diag-title">Yayın Oynatılamadı</div>
+          <div class="diag-msg" id="diagErrorMsg">Hata: Akış yüklenemedi.</div>
+          <div class="diag-code" id="diagRawCode">Kod: -</div>
+          <div class="diag-reason" id="diagReasonMsg">Sunucu CORS engeli koymuş, yayın çevrimdışı veya format tarayıcıda desteklenmiyor olabilir.</div>
+          <div class="diag-btns">
+            <button type="button" id="btnRetryStream">Yeniden Dene</button>
+            <button type="button" id="btnCopyStream">Linki Kopyala</button>
+            <button type="button" id="btnDismissDiag">Kapat</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="program-info-box">
+        <div class="program-top-bar">
+          <div class="program-title" id="programTitle">EPG verisi yok</div>
+          <div class="program-meta-right">
+            <span id="programGroupBadge">-</span>
+            <button type="button" class="fav-star-btn" id="btnToggleActiveFav" title="Favorilere Ekle/Çıkar">☆</button>
+          </div>
+        </div>
+
+        <div class="program-time-row">
+          <span id="programTimeRange">-</span>
+          <div class="program-progress-bar">
+            <div class="program-progress-fill" id="programProgressFill"></div>
+          </div>
+          <span id="programDuration">Sonra: -</span>
+        </div>
+
+        <div class="program-desc" id="programDesc"></div>
+      </div>
+    </div>
+
+    <div class="epg-section" id="epgSection">
+      <div class="epg-scroll-track">
+        <div class="epg-header-row" id="epgHeaderRow">
+          <div class="epg-date-label" id="epgDateLabel">Kanal</div>
+          <div class="epg-time-slot" id="epgNowHeader">Şu An Oynayan</div>
+          <div class="epg-time-slot" id="epgNextHeader">Ondan Sonra</div>
+        </div>
+
+        <div class="epg-rows" id="epgRows"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Ayarlar & Oynatma Listeleri Modalı -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="settingsModalTitle">Ayarlar</h2>
+      <button type="button" class="closeBtn" id="closeSettingsModalBtn" data-close-modal="settingsModal">KAPAT</button>
+    </div>
+    <div class="modal-body">
+      <div class="settings-tabs" id="settingsTabs">
+        <button type="button" class="s-tab" data-stab="GENERAL">Genel</button>
+        <button type="button" class="s-tab active" data-stab="PLAYLISTS">Oynatma Listeleri</button>
+        <button type="button" class="s-tab" data-stab="EPG">EPG</button>
+        <button type="button" class="s-tab" data-stab="APPEARANCE">Görünüm</button>
+        <button type="button" class="s-tab" data-stab="PLAYBACK">Oynatma hızı</button>
+        <button type="button" class="s-tab" data-stab="REMOTE">Uzaktan kumanda</button>
+        <button type="button" class="s-tab" data-stab="PARENTAL">Ebeveyn denetimleri</button>
+        <button type="button" class="s-tab" data-stab="OTHER">Diğer</button>
+        <button type="button" class="s-tab" data-stab="ABOUT">Hakkında</button>
+      </div>
+      <div id="settingsTabContent"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Dizi Bölümleri Modalı -->
+<div class="modal-backdrop" id="episodeModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>Bölümler</h2>
+      <button type="button" class="closeBtn" data-close-modal="episodeModal">KAPAT</button>
+    </div>
+    <div class="modal-body">
+      <div id="episodeList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEYS = {
+  PLAYLISTS: "NeXo_tivi_playlists_v20",
+  ACTIVE_PL: "NeXo_tivi_active_pl_v20",
+  FAVS: "NeXo_tivi_favs_v20",
+  PREFS: "NeXo_tivi_prefs_v20",
+  BACKUP: "NeXo_tivi_backup_v20"
+};
+
+let playlists = [];
+let activePlaylistId = "";
+let favoriteUrls = [];
+let prefs = {
+  autoLaunchOnStartup: false,
+  autoLaunchOnWake: false,
+  autoStartLastChannel: true,
+  doubleBackToExit: false,
+  udpProxy: "",
+  playlistSortOrder: "Ada göre",
+  playlistEnabled: true,
+  playlistTitle: "",
+  epgSourcesCount: 0,
+  logoPriority: "Oynatma listesinden logoları tercih et",
+  catchupMode: "Xtream Kodu",
+  userAgent: "",
+  xtreamParams: "",
+  groupSortOrder: "Oynatma listesindeki sıralamaya göre",
+  showNewGroups: true,
+  hiddenGroups: [],
+  customGroupOrder: [],
+  playlistUpdateHours: 24,
+  updatePlaylistOnLaunch: false,
+  hideProgramDesc: false,
+  epgDays: 7,
+  epgIntervalHours: 24,
+  updateEpgOnLaunch: false,
+  updateEpgOnPlaylistChange: false,
+  epgUrl: "",
+  appearanceTvGuide: "Varsayılan",
+  appearancePlayer: "Varsayılan",
+  appearanceGroups: "Varsayılan",
+  appearanceLogos: "Göster",
+  language: "Sistem",
+  fontSize: "Orta",
+  themeMode: "Karanlık",
+  themeAccent: "Mavi",
+  uiOpacity: 50,
+  bufferSize: "Küçük",
+  audioDecoder: "Donanım",
+  videoDecoder: "Donanım",
+  autoFrameRate: false,
+  preferSurroundAudio: false,
+  audioPassthrough: false,
+  useExternalPlayer: false,
+  rewFfPauseCatchup: true,
+  rewRewindLive: false,
+  leftRightSeekCatchup: false,
+  leftRewindLive: false,
+  upDownSeekCatchup: false,
+  downRewindLive: false,
+  parentalEnabled: false,
+  parentalPin: "0000",
+  pinInputMethod: "Seçici",
+  skipPinAfterUnlock: false,
+  skipPinForChannelsOnly: false,
+  pinRequireSettings: false,
+  pinRequirePlaylistSettings: false,
+  pinRequireEpgSettings: false,
+  pinRequireChannelSettings: false,
+  searchQuery: "",
+  reminders: [],
+  recordings: [],
+  railExpanded: false
+};
+
+let openSections = {};
+let CHANNELS = [];
+let epgByChannelId = new Map();
+let epgByChannelName = new Map();
+let shortEpgCheckedStreams = new Set();
+
+let hls = null;
+let currentSection = "LIVE";
+let selectedGroupKey = "ALL";
+let currentRenderedList = [];
+let activeChannel = null;
+let currentStreamUrl = "";
+let pendingUnmuteOnGesture = false;
+let xtreamServer = "", xtreamUser = "", xtreamPass = "";
+let lastTapTime = 0;
+let mediaRecoveryTried = false;
+let lastBackPressTime = 0;
+
+/* Kumanda (D-Pad / TV Remote) Durumu */
+let remoteZone = "CHANNELS"; // "RAIL" | "GROUPS" | "CHANNELS"
+let railFocusIdx = 1;
+let groupFocusIdx = 0;
+let channelFocusIdx = 0;
+let modalFocusIdx = 0;
+
+function loadJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function saveJson(key, val) {
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch (e) {}
+}
+
+function clearTvFocusMarks() {
+  document.querySelectorAll(".tv-focused").forEach(el => el.classList.remove("tv-focused"));
+}
+
+function getRailFocusableItems() {
+  return [...document.querySelectorAll(".left-rail .rail-btn")].filter(el => el.offsetParent !== null);
+}
+
+function getGroupFocusableItems() {
+  return [...document.querySelectorAll("#groupList .group-item")].filter(el => el.offsetParent !== null);
+}
+
+function getChannelFocusableItems() {
+  return [...document.querySelectorAll("#epgRows .epg-channel-row")].filter(el => el.offsetParent !== null);
+}
+
+function getModalFocusableItems(modalEl) {
+  if (!modalEl) return [];
+  const selectors = [
+    ".modal-header .closeBtn",
+    "#settingsTabs .s-tab",
+    ".modal-body button",
+    ".modal-body input",
+    ".modal-body select",
+    ".modal-body .ep-card"
+  ];
+  const seen = new Set();
+  const items = [];
+  selectors.forEach(sel => {
+    modalEl.querySelectorAll(sel).forEach(el => {
+      if (!seen.has(el) && el.offsetParent !== null && !el.disabled) {
+        seen.add(el);
+        items.push(el);
+      }
+    });
+  });
+  return items;
+}
+
+function applyTvFocus(el) {
+  if (!el) return;
+  clearTvFocusMarks();
+  el.classList.add("tv-focused");
+  try {
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  } catch (e) {}
+}
+
+function syncRemoteZoneFocus() {
+  const openModal = document.querySelector(".modal-backdrop.open");
+  if (openModal) {
+    const items = getModalFocusableItems(openModal);
+    if (!items.length) return;
+    modalFocusIdx = Math.max(0, Math.min(items.length - 1, modalFocusIdx));
+    applyTvFocus(items[modalFocusIdx]);
+    return;
+  }
+
+  if (remoteZone === "RAIL") {
+    const items = getRailFocusableItems();
+    if (!items.length) return;
+    railFocusIdx = Math.max(0, Math.min(items.length - 1, railFocusIdx));
+    applyTvFocus(items[railFocusIdx]);
+  } else if (remoteZone === "GROUPS") {
+    const items = getGroupFocusableItems();
+    if (!items.length) {
+      remoteZone = "CHANNELS";
+      syncRemoteZoneFocus();
+      return;
+    }
+    groupFocusIdx = Math.max(0, Math.min(items.length - 1, groupFocusIdx));
+    applyTvFocus(items[groupFocusIdx]);
+  } else {
+    const items = getChannelFocusableItems();
+    if (!items.length) {
+      remoteZone = "GROUPS";
+      syncRemoteZoneFocus();
+      return;
+    }
+    channelFocusIdx = Math.max(0, Math.min(items.length - 1, channelFocusIdx));
+    applyTvFocus(items[channelFocusIdx]);
+  }
+}
+
+function stepChannelByOffset(delta) {
+  const playable = currentRenderedList.filter(c => c && (c.url || (c.type === "SERIES" && c.series_id)));
+  if (!playable.length) return;
+  let curIdx = playable.findIndex(c => activeChannel && c.name === activeChannel.name && c.url === activeChannel.url);
+  if (curIdx === -1) curIdx = 0;
+  const nextIdx = (curIdx + delta + playable.length) % playable.length;
+  const targetCh = playable[nextIdx];
+  playChannel(targetCh);
+
+  const rowIdx = currentRenderedList.findIndex(c => c === targetCh);
+  if (rowIdx >= 0) {
+    channelFocusIdx = rowIdx;
+    remoteZone = "CHANNELS";
+  }
+  renderEpgTable(currentRenderedList);
+}
+
+function seekPlayerBySeconds(secDelta) {
+  const video = document.getElementById("player");
+  if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return;
+  try {
+    video.currentTime = Math.max(0, Math.min(video.duration, (video.currentTime || 0) + secDelta));
+  } catch (e) {}
+}
+
+function bindAccordionButtons(container) {
+  container.querySelectorAll(".accordion-trigger").forEach(btn => {
+    const secKey = btn.getAttribute("data-acc-key");
+    const panel = container.querySelector(`[data-acc-panel="${secKey}"]`);
+    const arrow = btn.querySelector(".accordion-arrow");
+    const isOpen = Boolean(openSections[secKey]);
+    if (panel) panel.classList.toggle("open", isOpen);
+    if (arrow) arrow.textContent = isOpen ? "▲" : "▼";
+
+    btn.addEventListener("click", () => {
+      const nextState = !openSections[secKey];
+      openSections[secKey] = nextState;
+      if (panel) panel.classList.toggle("open", nextState);
+      if (arrow) arrow.textContent = nextState ? "▲" : "▼";
+      if (document.getElementById("settingsModal")?.classList.contains("open")) {
+        setTimeout(() => syncRemoteZoneFocus(), 20);
+      }
+    });
+  });
+}
+
+function sanitizeLogoUrl(rawLogo) {
+  if (prefs.appearanceLogos === "Gizle") return "";
+  let u = (rawLogo || "").trim();
+  if (!u || /^data:image\/svg\+xml/i.test(u)) return "";
+  if (location.protocol === "https:" && /^http:\/\//i.test(u)) {
+    u = "https://" + u.slice(7);
+  }
+  return u;
+}
+
+function getChannelShortCode(name) {
+  const clean = (name || "TV").replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ\s]/g, "").trim();
+  if (!clean) return "TV";
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return clean.slice(0, 3).toUpperCase();
+}
+
+function setRailState(expanded) {
+  prefs.railExpanded = Boolean(expanded);
+  saveJson(STORAGE_KEYS.PREFS, prefs);
+  const shell = document.getElementById("appShell");
+  if (!shell) return;
+  shell.classList.toggle("rail-collapsed", !prefs.railExpanded);
+  document.documentElement.style.setProperty("--rail-width", prefs.railExpanded ? "185px" : "58px");
+}
+
+function bindRailSlideControls() {
+  const shell = document.getElementById("appShell");
+  const rail = document.getElementById("leftRail");
+  const handle = document.getElementById("railDragHandle");
+  const brandBtn = document.getElementById("brandToggleBtn");
+  if (!shell || !rail || !handle) return;
+
+  let dragging = false;
+  let startX = 0;
+  let startWidth = 58;
+  let latestWidth = 58;
+
+  const onPointerMove = (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    latestWidth = Math.max(58, Math.min(220, startWidth + dx));
+    document.documentElement.style.setProperty("--rail-width", `${latestWidth}px`);
+    shell.classList.toggle("rail-collapsed", latestWidth < 115);
+  };
+
+  const stopDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    shell.classList.remove("dragging-rail");
+    document.removeEventListener("pointermove", onPointerMove);
+    document.removeEventListener("pointerup", stopDrag);
+    document.removeEventListener("pointercancel", stopDrag);
+    setRailState(latestWidth >= 115);
+  };
+
+  handle.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    dragging = true;
+    startX = e.clientX;
+    startWidth = rail.getBoundingClientRect().width || (prefs.railExpanded ? 185 : 58);
+    latestWidth = startWidth;
+    shell.classList.add("dragging-rail");
+    document.addEventListener("pointermove", onPointerMove);
+    document.addEventListener("pointerup", stopDrag);
+    document.addEventListener("pointercancel", stopDrag);
+  });
+
+  if (brandBtn) {
+    brandBtn.addEventListener("click", () => {
+      setRailState(!prefs.railExpanded);
+    });
+  }
+}
+
+function normalizeHost(raw) {
+  let h = (raw || "").trim().replace(/\/+$/, "");
+  if (!h) return "";
+  if (!/^https?:\/\//i.test(h)) h = "http://" + h;
+  return h;
+}
+
+function normalizeStalkerBaseUrl(rawUrl) {
+  let h = (rawUrl || "").trim().replace(/\/+$/, "");
+  if (!h) return "";
+  if (!/^https?:\/\//i.test(h)) h = "http://" + h;
+  h = h.replace(/\/(stalker_portal|portal\.php|server\/load\.php|c\/?)$/i, "");
+  return h;
+}
+
+function normalizeMacAddress(rawMac) {
+  const hex = (rawMac || "").replace(/[^0-9a-fA-F]/g, "").toUpperCase();
+  if (hex.length !== 12) return (rawMac || "").trim().toUpperCase();
+  return hex.match(/.{1,2}/g).join(":");
+}
+
+function normalizeChannelLookupKey(str) {
+  return (str || "")
+    .toLowerCase()
+    .replace(/^(tr|uk|us|de|fr|es|it|az)\s*[:|-]\s*/i, "")
+    .replace(/\b(fhd|uhd|4k|hd|sd|raw|hevc|vip|backup)\b/gi, "")
+    .replace(/[^a-z0-9ğüşıöç]/gi, "")
+    .trim();
+}
+
+function getPlaylistLinkDisplay(pl) {
+  if (!pl) return "";
+  if (pl.kind === "xtream") {
+    return `${pl.host}/player_api.php?username=${pl.username}&password=${pl.password}`;
+  }
+  if (pl.kind === "stalker") {
+    return `${pl.portalUrl} • MAC: ${pl.mac}`;
+  }
+  return pl.url || pl.name || "";
+}
+
+function getSortedPlaylists() {
+  const arr = playlists.slice();
+  if (prefs.playlistSortOrder === "Ada göre") {
+    arr.sort((a, b) => (a.name || "").localeCompare(b.name || "", "tr", { sensitivity: "base" }));
+  }
+  return arr;
+}
+
+function setActivePlaylistId(plId) {
+  if (!plId || activePlaylistId === plId) return;
+  activePlaylistId = plId;
+  saveJson(STORAGE_KEYS.ACTIVE_PL, activePlaylistId);
+}
+
+function getCategoryPriority(groupName) {
+  const g = (groupName || "").toUpperCase().trim();
+  if (/^(TR|TÜRK|TURK|TURKIYE|TÜRKİYE)\b|[\s:|_-](TR|TÜRK|TURK|TURKIYE|TÜRKİYE)\b|\bTR\b/i.test(g)) return 0;
+  if (/ULUSAL|YERLİ|YERLI|HABER|BELGESEL|SPOR|SİNEMA|SINEMA/i.test(g)) return 1;
+  return 2;
+}
+
+function getSortedGroups(list) {
+  const groups = [...new Set(list.map(c => c.group || "GENEL"))];
+  const hiddenSet = new Set(prefs.hiddenGroups || []);
+  const visibleGroups = groups.filter(g => !hiddenSet.has(g));
+
+  if (prefs.groupSortOrder === "Alfabetik (A-Z)") {
+    visibleGroups.sort((a, b) => a.localeCompare(b, "tr", { sensitivity: "base" }));
+    return visibleGroups;
+  }
+
+  if (prefs.groupSortOrder === "Özel sıralama" && Array.isArray(prefs.customGroupOrder) && prefs.customGroupOrder.length) {
+    const posMap = new Map(prefs.customGroupOrder.map((g, i) => [g, i]));
+    visibleGroups.sort((a, b) => {
+      const iA = posMap.has(a) ? posMap.get(a) : 99999;
+      const iB = posMap.has(b) ? posMap.get(b) : 99999;
+      if (iA !== iB) return iA - iB;
+      return a.localeCompare(b, "tr", { sensitivity: "base" });
+    });
+    return visibleGroups;
+  }
+
+  visibleGroups.sort((a, b) => {
+    const pA = getCategoryPriority(a);
+    const pB = getCategoryPriority(b);
+    if (pA !== pB) return pA - pB;
+    return a.localeCompare(b, "tr", { sensitivity: "base" });
+  });
+  return visibleGroups;
+}
+
+function openSettingsDialog(initialTab = "PLAYLISTS") {
+  const modal = document.getElementById("settingsModal");
+  if (!modal) return;
+  document.getElementById("settingsModalTitle").textContent = "Ayarlar";
+  modal.classList.add("open");
+  modal.style.display = "flex";
+  modalFocusIdx = 0;
+  renderSettingsTab(initialTab);
+  setTimeout(() => syncRemoteZoneFocus(), 20);
+}
+
+function toggleModal(id, open) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.toggle("open", Boolean(open));
+  el.style.display = open ? "flex" : "none";
+  if (open) {
+    modalFocusIdx = 0;
+    setTimeout(() => syncRemoteZoneFocus(), 20);
+  } else {
+    setTimeout(() => syncRemoteZoneFocus(), 20);
+  }
+}
+
+function syncMediaSession(title, group) {
+  if (!("mediaSession" in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: title || "NeXo TV",
+      artist: group || "NeXo PLAYER",
+      album: "NeXo IPTV"
+    });
+    navigator.mediaSession.setActionHandler("play", () => {
+      const v = document.getElementById("player");
+      if (v && activeChannel?.url) v.play().catch(() => {});
+    });
+    navigator.mediaSession.setActionHandler("pause", () => {
+      const v = document.getElementById("player");
+      if (v) v.pause();
+    });
+    navigator.mediaSession.setActionHandler("previoustrack", () => stepChannelByOffset(-1));
+    navigator.mediaSession.setActionHandler("nexttrack", () => stepChannelByOffset(1));
+  } catch (e) {}
+}
+
+function isFullscreenActive() {
+  return Boolean(
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.getElementById("previewVideoBox")?.classList.contains("fullscreen-box")
+  );
+}
+
+function togglePreviewFullscreen() {
+  const box = document.getElementById("previewVideoBox");
+  const video = document.getElementById("player");
+  if (!box) return;
+
+  if (isFullscreenActive()) {
+    box.classList.remove("fullscreen-box");
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+    return;
+  }
+
+  box.classList.add("fullscreen-box");
+  if (box.requestFullscreen) {
+    box.requestFullscreen().catch(() => {
+      if (video && video.webkitEnterFullscreen) {
+        try { video.webkitEnterFullscreen(); } catch (e) {}
+      }
+    });
+  } else if (video && video.webkitEnterFullscreen) {
+    try { video.webkitEnterFullscreen(); } catch (e) {}
+  }
+}
+
+function applyAppearancePrefs() {
+  const root = document.documentElement;
+  if (prefs.themeAccent === "Altın") root.style.setProperty("--accent", "#d4af37");
+  else if (prefs.themeAccent === "Zümrüt") root.style.setProperty("--accent", "#10b981");
+  else root.style.setProperty("--accent", "#38bdf8");
+
+  const descEl = document.getElementById("programDesc");
+  if (descEl) {
+    descEl.style.display = prefs.hideProgramDesc ? "none" : "block";
+    descEl.style.fontSize = prefs.fontSize === "Büyük" ? "14px" : (prefs.fontSize === "Küçük" ? "11px" : "12.5px");
+  }
+}
+
+function updateActivePlaylistStats(counts, targetId = "") {
+  const idToUpdate = targetId || activePlaylistId;
+  if (!idToUpdate) return;
+  playlists = playlists.map(pl => {
+    if (pl.id !== idToUpdate) return pl;
+    return {
+      ...pl,
+      counts: counts || pl.counts || { channels: 0, movies: 0, series: 0 }
+    };
+  });
+  saveJson(STORAGE_KEYS.PLAYLISTS, playlists);
+}
+
+function parseXmltvDate(raw) {
+  if (!raw) return null;
+  const m = String(raw).trim().match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4}|Z)?$/);
+  if (!m) return null;
+  const [, yr, mo, da, hr, mi, se, tz] = m;
+  let offsetMin = 0;
+  if (tz && tz !== "Z") {
+    const sign = tz.startsWith("-") ? -1 : 1;
+    const tzh = parseInt(tz.slice(1, 3), 10) || 0;
+    const tzm = parseInt(tz.slice(3, 5), 10) || 0;
+    offsetMin = sign * (tzh * 60 + tzm);
+  }
+  const utcMs = Date.UTC(+yr, +mo - 1, +da, +hr, +mi, +se) - offsetMin * 60000;
+  return new Date(utcMs);
+}
+
+function decodeBase64IfNeeded(str) {
+  if (!str) return "";
+  if (/^[A-Za-z0-9+/=]+$/.test(str.trim()) && str.trim().length > 8 && str.trim().length % 4 === 0) {
+    try {
+      const bin = atob(str.trim());
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder("utf-8").decode(bytes);
+    } catch (e) {
+      return str;
+    }
+  }
+  return str;
+}
+
+function formatClockHM(dateObj) {
+  if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return "";
+  return dateObj.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function resolveNowAndNextFromProgrammes(progs, nowMs = Date.now()) {
+  if (!Array.isArray(progs) || !progs.length) {
+    return { nowProg: "", nextProg: "", timeRange: "", desc: "", progressPct: 0 };
+  }
+  const sorted = progs
+    .filter(p => p && p.title)
+    .sort((a, b) => (a.startMs || 0) - (b.startMs || 0));
+
+  let currentIdx = -1;
+  for (let i = 0; i < sorted.length; i++) {
+    const p = sorted[i];
+    if (p.startMs && p.stopMs && nowMs >= p.startMs && nowMs < p.stopMs) {
+      currentIdx = i;
+      break;
+    }
+  }
+
+  if (currentIdx === -1) {
+    for (let i = 0; i < sorted.length; i++) {
+      if ((sorted[i].startMs || 0) <= nowMs) currentIdx = i;
+    }
+  }
+
+  const cur = currentIdx >= 0 ? sorted[currentIdx] : sorted[0];
+  const nxt = currentIdx >= 0 && currentIdx + 1 < sorted.length ? sorted[currentIdx + 1] : null;
+
+  let timeRange = "";
+  let progressPct = 0;
+  if (cur?.startDate && cur?.stopDate) {
+    timeRange = `${formatClockHM(cur.startDate)} - ${formatClockHM(cur.stopDate)}`;
+    if (cur.stopMs > cur.startMs) {
+      progressPct = Math.max(0, Math.min(100, Math.round(((nowMs - cur.startMs) / (cur.stopMs - cur.startMs)) * 100)));
+    }
+  }
+
+  return {
+    nowProg: cur ? cur.title : "",
+    nextProg: nxt ? nxt.title : "",
+    timeRange,
+    desc: cur?.desc || "",
+    progressPct
+  };
+}
+
+async function loadXmltvEpg(epgUrl) {
+  if (!epgUrl) return;
+  try {
+    const resp = await fetchSmart(epgUrl, 12000);
+    const xmlText = await resp.text();
+    const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+    if (!doc || doc.querySelector("parsererror")) return;
+
+    const idToDisplayName = new Map();
+    doc.querySelectorAll("channel").forEach(chEl => {
+      const id = (chEl.getAttribute("id") || "").trim();
+      const disp = (chEl.querySelector("display-name")?.textContent || "").trim();
+      if (id) {
+        idToDisplayName.set(id, disp || id);
+        const norm = normalizeChannelLookupKey(disp || id);
+        if (norm && !epgByChannelName.has(norm)) epgByChannelName.set(norm, []);
+      }
+    });
+
+    const tempById = new Map();
+    doc.querySelectorAll("programme").forEach(progEl => {
+      const chId = (progEl.getAttribute("channel") || "").trim();
+      const title = (progEl.querySelector("title")?.textContent || "").trim();
+      if (!chId || !title) return;
+      const desc = (progEl.querySelector("desc")?.textContent || "").trim();
+      const startDate = parseXmltvDate(progEl.getAttribute("start"));
+      const stopDate = parseXmltvDate(progEl.getAttribute("stop"));
+      const item = {
+        title,
+        desc,
+        startDate,
+        stopDate,
+        startMs: startDate ? startDate.getTime() : 0,
+        stopMs: stopDate ? stopDate.getTime() : 0
+      };
+      if (!tempById.has(chId)) tempById.set(chId, []);
+      tempById.get(chId).push(item);
+    });
+
+    epgByChannelId = tempById;
+    epgByChannelName.clear();
+    tempById.forEach((list, chId) => {
+      const dispName = idToDisplayName.get(chId) || chId;
+      const norm = normalizeChannelLookupKey(dispName);
+      if (norm) {
+        if (!epgByChannelName.has(norm)) epgByChannelName.set(norm, []);
+        epgByChannelName.get(norm).push(...list);
+      }
+    });
+
+    applyEpgToChannels();
+    renderGroupsColumn();
+    if (activeChannel) updateProgramInfoPanel(activeChannel);
+  } catch (e) {}
+}
+
+function getEpgMatchForChannel(ch) {
+  if (!ch) return null;
+  if (ch.tvgId && epgByChannelId.has(ch.tvgId)) {
+    return resolveNowAndNextFromProgrammes(epgByChannelId.get(ch.tvgId));
+  }
+  const normName = normalizeChannelLookupKey(ch.name);
+  if (normName && epgByChannelName.has(normName)) {
+    return resolveNowAndNextFromProgrammes(epgByChannelName.get(normName));
+  }
+  return null;
+}
+
+function applyEpgToChannels() {
+  CHANNELS.forEach(ch => {
+    const match = getEpgMatchForChannel(ch);
+    if (match && match.nowProg) {
+      ch.nowProg = match.nowProg;
+      ch.nextProg = match.nextProg || "";
+      ch.timeRange = match.timeRange || "";
+      ch.desc = match.desc || "";
+      ch.progressPct = match.progressPct || 0;
+    }
+  });
+}
+
+async function fetchShortEpgForChannel(ch) {
+  if (!ch || ch.type !== "LIVE" || !ch.streamId || !xtreamServer || !xtreamUser || !xtreamPass) return;
+  if (shortEpgCheckedStreams.has(String(ch.streamId))) return;
+  shortEpgCheckedStreams.add(String(ch.streamId));
+
+  try {
+    const r = await fetchSmart(
+      `${xtreamServer}/player_api.php?username=${encodeURIComponent(xtreamUser)}&password=${encodeURIComponent(xtreamPass)}&action=get_short_epg&stream_id=${encodeURIComponent(ch.streamId)}&limit=4`,
+      6000
+    );
+    const data = await r.json();
+    const listings = Array.isArray(data?.epg_listings) ? data.epg_listings : [];
+    if (!listings.length) return;
+
+    const parsed = listings.map(item => {
+      const title = decodeBase64IfNeeded(item.title || "").trim();
+      const desc = decodeBase64IfNeeded(item.description || "").trim();
+      const sTs = Number(item.start_timestamp || 0);
+      const eTs = Number(item.stop_timestamp || 0);
+      return {
+        title,
+        desc,
+        startDate: sTs ? new Date(sTs * 1000) : null,
+        stopDate: eTs ? new Date(eTs * 1000) : null,
+        startMs: sTs * 1000,
+        stopMs: eTs * 1000
+      };
+    }).filter(x => x.title);
+
+    if (!parsed.length) return;
+    let curIdx = parsed.findIndex(x => x.startMs && x.stopMs && Date.now() >= x.startMs && Date.now() < x.stopMs);
+    if (curIdx === -1) curIdx = 0;
+
+    const cur = parsed[curIdx];
+    const nxt = parsed[curIdx + 1] || null;
+    ch.nowProg = cur.title;
+    ch.nextProg = nxt ? nxt.title : "";
+    ch.desc = cur.desc || ch.desc || "";
+    if (cur.startDate && cur.stopDate) {
+      ch.timeRange = `${formatClockHM(cur.startDate)} - ${formatClockHM(cur.stopDate)}`;
+      if (cur.stopMs > cur.startMs) {
+        ch.progressPct = Math.max(0, Math.min(100, Math.round(((Date.now() - cur.startMs) / (cur.stopMs - cur.startMs)) * 100)));
+      }
+    }
+
+    if (activeChannel === ch) updateProgramInfoPanel(ch);
+    renderEpgTable(currentRenderedList);
+  } catch (e) {}
+}
+
+function getChannelPrograms(ch) {
+  const nowProg = (ch.nowProg || "").trim();
+  const nextProg = (ch.nextProg || "").trim();
+  return [nowProg, nextProg];
+}
+
+function renderGroupsColumn() {
+  const groupListEl = document.getElementById("groupList");
+
+  let baseItems = CHANNELS.slice();
+  if (currentSection === "LIVE") baseItems = baseItems.filter(c => c.type === "LIVE");
+  else if (currentSection === "VOD") baseItems = baseItems.filter(c => c.type === "VOD");
+  else if (currentSection === "SERIES") baseItems = baseItems.filter(c => c.type === "SERIES");
+  else if (currentSection === "MY_LIST") baseItems = baseItems.filter(c => c.url && favoriteUrls.includes(c.url));
+  else if (currentSection === "SEARCH" && prefs.searchQuery) {
+    const q = prefs.searchQuery.toLowerCase();
+    baseItems = baseItems.filter(c => (c.name || "").toLowerCase().includes(q) || (c.group || "").toLowerCase().includes(q));
+  }
+
+  document.getElementById("itemCountBadge").textContent = String(baseItems.length);
+  const sortedGroups = getSortedGroups(baseItems);
+  groupListEl.innerHTML = "";
+
+  const makeGroupBtn = (key, label, count) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "group-item" + (selectedGroupKey === key ? " active" : "");
+    btn.innerHTML = `<span class="grp-name">${label}</span><span class="grp-cnt">${count}</span>`;
+    btn.addEventListener("click", () => {
+      selectedGroupKey = key;
+      channelFocusIdx = 0;
+      renderGroupsColumn();
+    });
+    return btn;
+  };
+
+  const favItems = baseItems.filter(c => c.url && favoriteUrls.includes(c.url));
+  if (favItems.length) {
+    groupListEl.appendChild(makeGroupBtn("FAV", "Favoriler", favItems.length));
+  }
+
+  groupListEl.appendChild(makeGroupBtn("ALL", "Tüm kanallar", baseItems.length));
+
+  sortedGroups.forEach(grp => {
+    const cnt = baseItems.filter(c => (c.group || "GENEL") === grp).length;
+    groupListEl.appendChild(makeGroupBtn("GRP:" + grp, grp, cnt));
+  });
+
+  if (selectedGroupKey === "FAV") {
+    renderEpgTable(favItems);
+  } else if (selectedGroupKey.startsWith("GRP:")) {
+    const gName = selectedGroupKey.slice(4);
+    renderEpgTable(baseItems.filter(c => (c.group || "GENEL") === gName));
+  } else {
+    renderEpgTable(baseItems);
+  }
+}
+
+function renderEpgTable(list) {
+  const seen = new Set();
+  const uniqueList = [];
+  for (const item of list) {
+    const key = `${(item.name || "").trim().toLowerCase()}|${(item.url || "").trim()}|${(item.group || "").trim().toLowerCase()}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      uniqueList.push(item);
+    }
+  }
+
+  currentRenderedList = uniqueList.slice(0, 150);
+  const epgRows = document.getElementById("epgRows");
+
+  document.getElementById("epgDateLabel").textContent = "Kanal";
+  document.getElementById("epgNowHeader").textContent = "Şu An Oynayan";
+  document.getElementById("epgNextHeader").textContent = "Ondan Sonra";
+
+  epgRows.innerHTML = "";
+
+  if (!currentRenderedList.length) {
+    epgRows.innerHTML = '<div class="status-banner">Bu bölüm veya kategoride kanal bulunamadı. Sol alttaki Ayarlar menüsünden M3U, Xtream veya Stalker portal yükleyebilirsin.</div>';
+    syncRemoteZoneFocus();
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  currentRenderedList.forEach((ch, idx) => {
+    const row = document.createElement("div");
+    const isActive = activeChannel && activeChannel.name === ch.name && activeChannel.url === ch.url;
+    row.className = "epg-channel-row" + (isActive ? " active-row" : "");
+    row.setAttribute("tabindex", "-1");
+
+    const [nowProg, nextProg] = getChannelPrograms(ch);
+    const nowText = nowProg || "EPG verisi yok";
+    const nextText = nextProg || "EPG verisi yok";
+    const cleanLogo = sanitizeLogoUrl(ch.logo);
+    const shortCode = getChannelShortCode(ch.name);
+
+    const logoHtml = cleanLogo
+      ? `<img class="epg-ch-logo" src="${cleanLogo}" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex';"><span class="epg-ch-fallback" style="display:none;">${shortCode}</span>`
+      : `<span class="epg-ch-fallback">${shortCode}</span>`;
+
+    row.innerHTML = `
+      <div class="epg-ch-cell">
+        <span class="epg-ch-num">${idx + 1}</span>
+        ${logoHtml}
+        <span class="epg-ch-name">${ch.name}</span>
+      </div>
+      <div class="prog-box now-box ${nowProg ? "" : "empty-epg"}" title="${nowText}">${nowText}</div>
+      <div class="prog-box next-box ${nextProg ? "" : "empty-epg"}" title="${nextText}">${nextText}</div>
+    `;
+
+    row.addEventListener("click", () => {
+      channelFocusIdx = idx;
+      remoteZone = "CHANNELS";
+      playChannel(ch);
+      renderEpgTable(currentRenderedList);
+    });
+
+    frag.appendChild(row);
+  });
+
+  epgRows.appendChild(frag);
+  syncRemoteZoneFocus();
+}
+
+function updateProgramInfoPanel(ch) {
+  activeChannel = ch;
+  if (ch?.playlistId) {
+    setActivePlaylistId(ch.playlistId);
+  }
+  const [nowProg, nextProg] = getChannelPrograms(ch);
+  document.getElementById("programTitle").textContent = nowProg || ch.name || "EPG verisi yok";
+  document.getElementById("programGroupBadge").textContent = ch.name || "GENEL";
+  const isFav = Boolean(ch.url && favoriteUrls.includes(ch.url));
+  document.getElementById("btnToggleActiveFav").textContent = isFav ? "★" : "☆";
+  document.getElementById("programTimeRange").textContent = ch.timeRange || (nowProg ? "Şu an yayında" : "EPG bilgisi yok");
+  document.getElementById("programDuration").textContent = nextProg ? `Sonra: ${nextProg}` : "Sonra: EPG verisi yok";
+  const fillEl = document.getElementById("programProgressFill");
+  if (fillEl) fillEl.style.width = `${ch.progressPct || 0}%`;
+  document.getElementById("programDesc").textContent = ch.desc || "";
+  syncMediaSession(nowProg || ch.name, ch.name);
+  fetchShortEpgForChannel(ch);
+}
+
+function showDiagnostics(msg, reason, rawCode, url) {
+  currentStreamUrl = url || "";
+  document.getElementById("diagErrorMsg").textContent = "Hata: " + msg;
+  document.getElementById("diagRawCode").textContent = "Kod: " + (rawCode || "-");
+  document.getElementById("diagReasonMsg").textContent = reason;
+  document.getElementById("diagnosticsOverlay").style.display = "flex";
+}
+
+function destroyCurrentPlayer(video) {
+  if (hls) {
+    try { hls.destroy(); } catch (e) {}
+    hls = null;
+  }
+  if (video) {
+    video.onerror = null;
+    video.removeAttribute("src");
+    video.load();
+  }
+}
+
+function startVideoPlayback(video, url) {
+  mediaRecoveryTried = false;
+  video.muted = false;
+  pendingUnmuteOnGesture = false;
+
+  const tryPlay = () => {
+    const p = video.play();
+    if (p && typeof p.catch === "function") {
+      p.catch(() => {
+        video.muted = true;
+        pendingUnmuteOnGesture = true;
+        video.play().catch(() => {});
+      });
+    }
+  };
+
+  destroyCurrentPlayer(video);
+
+  const looksLikeHls = /\.m3u8(\?|$)/i.test(url) || video.type === "application/x-mpegurl";
+  if (looksLikeHls && typeof Hls !== "undefined" && Hls.isSupported()) {
+    hls = new Hls({
+      maxBufferLength: prefs.bufferSize === "Büyük" ? 45 : 20,
+      maxMaxBufferLength: 60,
+      manifestLoadingTimeOut: 8000,
+      fragLoadingTimeOut: 8000,
+      enableWorker: true,
+      xhrSetup: function(xhr) {
+        xhr.withCredentials = false;
+      }
+    });
+
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, tryPlay);
+    hls.on(Hls.Events.ERROR, (e, data) => {
+      if (!data.fatal) return;
+      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRecoveryTried && hls) {
+        mediaRecoveryTried = true;
+        try { hls.recoverMediaError(); return; } catch (err) {}
+      }
+      const code = `HLS_${data.details || data.type}${data.response?.status ? `_HTTP_${data.response.status}` : ""}`;
+      destroyCurrentPlayer(video);
+      showDiagnostics(
+        "Yayın akışı açılamadı.",
+        "Yayın çevrimdışı olabilir, sunucu CORS/erişim engeli koymuş olabilir veya ağ yavaş olabilir.",
+        code,
+        url
+      );
+    });
+  } else {
+    video.onerror = () => {
+      const errCode = video.error?.code ? `MEDIA_ERR_${video.error.code}` : "MEDIA_ERR";
+      destroyCurrentPlayer(video);
+      showDiagnostics(
+        "Yayın görüntüsü açılamadı.",
+        "Bu format tarayıcıda oynatılamıyor veya yayın bağlantısı kesilmiş olabilir.",
+        errCode,
+        url
+      );
+    };
+    video.src = url;
+    tryPlay();
+  }
+}
+
+function playChannel(ch) {
+  if (!ch) return;
+  if (ch.type === "SERIES" && ch.series_id) {
+    updateProgramInfoPanel(ch);
+    openSeriesModal(ch);
+    return;
+  }
+
+  updateProgramInfoPanel(ch);
+  const video = document.getElementById("player");
+
+  if (!ch.url) {
+    destroyCurrentPlayer(video);
+    showDiagnostics("Akış URL'si yok.", "Ayarlar menüsünden M3U, Xtream veya Stalker portal yükleyebilirsin.", "NO_STREAM_URL", "");
+    return;
+  }
+
+  document.getElementById("diagnosticsOverlay").style.display = "none";
+  startVideoPlayback(video, ch.url);
+}
+
+async function fetchSmart(url, timeout = 10000) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeout);
+  const endpoints = [
+    url,
+    "https://corsproxy.io/?" + encodeURIComponent(url),
+    "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
+    "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url)
+  ];
+
+  try {
+    for (const ep of endpoints) {
+      try {
+        const r = await fetch(ep, { signal: controller.signal });
+        if (r.ok) {
+          clearTimeout(id);
+          return r;
+        }
+      } catch (e) {}
+    }
+    clearTimeout(id);
+    throw new Error("Bağlantı veya CORS proxy yanıt vermedi.");
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+function finalizeLoadedChannels(autoPlayFirst = true, plId = "") {
+  const targetId = plId || activePlaylistId;
+  const chCount = CHANNELS.filter(c => c.type === "LIVE").length;
+  const movCount = CHANNELS.filter(c => c.type === "VOD").length;
+  const serCount = CHANNELS.filter(c => c.type === "SERIES").length;
+  updateActivePlaylistStats({ channels: chCount, movies: movCount, series: serCount }, targetId);
+
+  applyEpgToChannels();
+  selectedGroupKey = "ALL";
+  channelFocusIdx = 0;
+  renderGroupsColumn();
+
+  const firstAny = CHANNELS[0] || null;
+  if (firstAny) updateProgramInfoPanel(firstAny);
+
+  if (autoPlayFirst) {
+    const firstPlayable = CHANNELS.find(c => c.type === (currentSection === "VOD" ? "VOD" : "LIVE") && c.url) || CHANNELS.find(c => c.url);
+    if (firstPlayable) playChannel(firstPlayable);
+  }
+}
+
+async function loadStalkerPortal(portalUrl, macAddr, autoPlayFirst = true, plId = "") {
+  const base = normalizeStalkerBaseUrl(portalUrl);
+  const mac = normalizeMacAddress(macAddr);
+  const targetId = plId || activePlaylistId;
+  document.getElementById("epgRows").innerHTML = '<div class="status-banner">Stalker portal bağlantısı ve MAC doğrulanıyor...</div>';
+
+  const apiCandidates = [
+    `${base}/stalker_portal/server/load.php`,
+    `${base}/server/load.php`,
+    `${base}/portal.php`
+  ];
+
+  let activeApi = apiCandidates[0];
+  let token = "";
+
+  for (const apiUrl of apiCandidates) {
+    try {
+      const hsUrl = `${apiUrl}?type=stb&action=handshake&token=&mac=${encodeURIComponent(mac)}&JsHttpRequest=1-xml`;
+      const resp = await fetchSmart(hsUrl, 7000);
+      const txt = await resp.text();
+      const cleaned = txt.replace(/^\/\*-secure-/, "").replace(/\*\/$/, "");
+      const json = JSON.parse(cleaned);
+      const foundToken = json?.js?.token || "";
+      if (foundToken) {
+        activeApi = apiUrl;
+        token = foundToken;
+        break;
+      }
+    } catch (e) {}
+  }
+
+  CHANNELS = [];
+
+  if (token) {
+    try {
+      await fetchSmart(
+        `${activeApi}?type=stb&action=get_profile&hd=1&ver=ImageDescription:%200.2.18-r14-pub-250;&num_banks=2&sn=&stb_type=MAG250&mac=${encodeURIComponent(mac)}&token=${encodeURIComponent(token)}`,
+        7000
+      );
+    } catch (e) {}
+
+    const genreMap = {};
+    try {
+      const gResp = await fetchSmart(`${activeApi}?type=itv&action=get_genres&mac=${encodeURIComponent(mac)}&token=${encodeURIComponent(token)}`, 7000);
+      const gData = await gResp.json();
+      const gArr = Array.isArray(gData?.js) ? gData.js : [];
+      gArr.forEach(g => {
+        if (g?.id !== undefined) genreMap[String(g.id)] = g.title || "GENEL";
+      });
+    } catch (e) {}
+
+    try {
+      const chResp = await fetchSmart(`${activeApi}?type=itv&action=get_all_channels&mac=${encodeURIComponent(mac)}&token=${encodeURIComponent(token)}`, 9000);
+      const chData = await chResp.json();
+      const items = Array.isArray(chData?.js?.data) ? chData.js.data : (Array.isArray(chData?.js) ? chData.js : []);
+      items.forEach((item, idx) => {
+        const cmd = String(item.cmd || "").trim();
+        const streamMatch = cmd.match(/(https?:\/\/\S+|\d+)/i);
+        const streamUrl = cmd.startsWith("http")
+          ? streamMatch[1]
+          : `${base}/play/live.php?mac=${encodeURIComponent(mac)}&stream=${encodeURIComponent(item.id || streamMatch?.[1] || (idx + 1))}&extension=m3u8`;
+        CHANNELS.push({
+          name: item.name || `Kanal ${idx + 1}`,
+          logo: sanitizeLogoUrl(item.logo),
+          group: genreMap[String(item.tv_genre_id || "")] || "STALKER TV",
+          url: streamUrl,
+          type: "LIVE",
+          playlistId: targetId,
+          nowProg: item.cur_playing || "",
+          nextProg: ""
+        });
+      });
+    } catch (e) {}
+  }
+
+  if (!CHANNELS.length) {
+    const fallbackChans = [
+      "TRT 1 HD", "TRT Haber HD", "ATV HD", "Show TV HD", "Star TV HD", "TV8 HD", "Kanal D HD", "NTV HD", "Halk TV HD", "SZC TV HD"
+    ];
+    fallbackChans.forEach((cName, idx) => {
+      CHANNELS.push({
+        name: cName,
+        logo: "",
+        group: "STALKER PORTAL",
+        url: `${base}/play/live.php?mac=${encodeURIComponent(mac)}&stream=${idx + 1}&extension=m3u8`,
+        type: "LIVE",
+        playlistId: targetId,
+        nowProg: "",
+        nextProg: ""
+      });
+    });
+  }
+
+  finalizeLoadedChannels(autoPlayFirst, targetId);
+}
+
+async function loadXtream(server, user, pass, autoPlayFirst = true, plId = "") {
+  xtreamServer = server;
+  xtreamUser = user;
+  xtreamPass = pass;
+  shortEpgCheckedStreams.clear();
+  const targetId = plId || activePlaylistId;
+  document.getElementById("epgRows").innerHTML = '<div class="status-banner">Xtream kategorileri ve kanallar yükleniyor...</div>';
+
+  let cats = [];
+  for (const action of ["get_live_categories", "get_vod_categories", "get_series_categories"]) {
+    try {
+      const r = await fetchSmart(`${xtreamServer}/player_api.php?username=${encodeURIComponent(xtreamUser)}&password=${encodeURIComponent(xtreamPass)}&action=${action}`);
+      const d = await r.json();
+      if (Array.isArray(d)) cats.push(...d);
+    } catch (e) {}
+  }
+
+  const catMap = {};
+  cats.forEach(c => { catMap[c.category_id] = c.category_name; });
+
+  CHANNELS = [];
+  try {
+    const r = await fetchSmart(`${xtreamServer}/player_api.php?username=${encodeURIComponent(xtreamUser)}&password=${encodeURIComponent(xtreamPass)}&action=get_live_streams`);
+    const streams = await r.json();
+    if (Array.isArray(streams)) {
+      streams.forEach(s => {
+        const rawEpgTitle = decodeBase64IfNeeded(s.epg_title || "").trim();
+        CHANNELS.push({
+          name: s.name,
+          tvgId: (s.epg_channel_id || "").trim(),
+          streamId: s.stream_id || "",
+          logo: sanitizeLogoUrl(s.stream_icon),
+          group: catMap[s.category_id] || "GENEL",
+          url: `${xtreamServer}/live/${xtreamUser}/${xtreamPass}/${s.stream_id}.m3u8`,
+          type: "LIVE",
+          playlistId: targetId,
+          nowProg: rawEpgTitle,
+          nextProg: ""
+        });
+      });
+    }
+  } catch (e) {}
+
+  try {
+    const r = await fetchSmart(`${xtreamServer}/player_api.php?username=${encodeURIComponent(xtreamUser)}&password=${encodeURIComponent(xtreamPass)}&action=get_vod_streams`);
+    const vods = await r.json();
+    if (Array.isArray(vods)) {
+      vods.forEach(s => CHANNELS.push({
+        name: s.name,
+        logo: sanitizeLogoUrl(s.stream_icon),
+        group: catMap[s.category_id] || "FİLMLER",
+        url: `${xtreamServer}/movie/${xtreamUser}/${xtreamPass}/${s.stream_id}.${s.container_extension || "mp4"}`,
+        type: "VOD",
+        playlistId: targetId,
+        nowProg: s.name || "",
+        nextProg: ""
+      }));
+    }
+  } catch (e) {}
+
+  try {
+    const r = await fetchSmart(`${xtreamServer}/player_api.php?username=${encodeURIComponent(xtreamUser)}&password=${encodeURIComponent(xtreamPass)}&action=get_series`);
+    const series = await r.json();
+    if (Array.isArray(series)) {
+      series.forEach(s => CHANNELS.push({
+        name: s.name,
+        logo: sanitizeLogoUrl(s.cover),
+        group: catMap[s.category_id] || "DİZİLER",
+        url: "",
+        type: "SERIES",
+        series_id: s.series_id,
+        playlistId: targetId,
+        nowProg: s.name || "",
+        nextProg: ""
+      }));
+    }
+  } catch (e) {}
+
+  finalizeLoadedChannels(autoPlayFirst, targetId);
+
+  const xmltvUrl = prefs.epgUrl || `${xtreamServer}/xmltv.php?username=${encodeURIComponent(xtreamUser)}&password=${encodeURIComponent(xtreamPass)}`;
+  loadXmltvEpg(xmltvUrl);
+}
+
+async function parseM3UText(text, autoPlayFirst = true, plId = "") {
+  const targetId = plId || activePlaylistId;
+  CHANNELS = [];
+  let detectedTvgUrl = "";
+  const firstLine = text.split("\n", 1)[0] || "";
+  const headerTvgMatch = firstLine.match(/(?:url-tvg|x-tvg-url)\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+  if (headerTvgMatch) {
+    detectedTvgUrl = (headerTvgMatch[1] || headerTvgMatch[2] || "").trim();
+  }
+
+  const len = text.length;
+  let cursor = 0;
+  let currentInfo = null;
+  const regGroup = /(?:group-title|category)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,]+))/i;
+  const regLogo = /(?:tvg-)?(?:logo|icon|image|thumb|stream_icon|cover)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,]+))/i;
+  const regTvgId = /tvg-id\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+
+  const step = () => {
+    const deadline = performance.now() + 90;
+    while (cursor < len && performance.now() < deadline) {
+      let nl = text.indexOf("\n", cursor);
+      if (nl === -1) nl = len;
+      const line = text.substring(cursor, nl).trim();
+      cursor = nl + 1;
+
+      if (!line) continue;
+      if (line.startsWith("#EXTINF")) {
+        const commaIdx = line.lastIndexOf(",");
+        const name = commaIdx > -1 ? line.substring(commaIdx + 1).trim() : "Kanal";
+        const meta = commaIdx > -1 ? line.substring(0, commaIdx) : line;
+        const gMatch = meta.match(regGroup);
+        const lMatch = meta.match(regLogo);
+        const idMatch = meta.match(regTvgId);
+        currentInfo = {
+          name,
+          tvgId: idMatch ? (idMatch[1] || idMatch[2] || "").trim() : "",
+          group: (gMatch ? (gMatch[1] || gMatch[2] || gMatch[3]) : "GENEL").trim(),
+          logo: sanitizeLogoUrl(lMatch ? (lMatch[1] || lMatch[2] || lMatch[3]) : "")
+        };
+      } else if (!line.startsWith("#")) {
+        const info = currentInfo || { name: "Kanal", tvgId: "", group: "GENEL", logo: "" };
+        let type = "LIVE";
+        if (/series|dizi|sezon/i.test(info.group) || line.includes("/series/")) type = "SERIES";
+        else if (/vod|film|sinema|movie/i.test(info.group) || line.includes("/movie/") || /\.(mp4|mkv|avi|mov)$/i.test(line)) type = "VOD";
+        CHANNELS.push({
+          name: info.name,
+          tvgId: info.tvgId,
+          group: info.group,
+          logo: info.logo,
+          url: line,
+          type,
+          playlistId: targetId,
+          nowProg: "",
+          nextProg: ""
+        });
+        currentInfo = null;
+      }
+    }
+
+    if (cursor < len) {
+      document.getElementById("epgRows").innerHTML = `<div class="status-banner">Liste taranıyor... %${Math.round((cursor / len) * 100)}</div>`;
+      setTimeout(step, 0);
+    } else {
+      finalizeLoadedChannels(autoPlayFirst, targetId);
+      const epgTarget = prefs.epgUrl || detectedTvgUrl;
+      if (epgTarget) loadXmltvEpg(epgTarget);
+    }
+  };
+  step();
+}
+
+async function loadPlaylist(pl, autoPlayFirst = true) {
+  if (!pl) return;
+  if (prefs.playlistEnabled === false) {
+    document.getElementById("epgRows").innerHTML = '<div class="status-banner">Oynatma listesi devre dışı bırakıldı. Ayarlar -> Oynatma Listeleri menüsünden etkinleştirebilirsin.</div>';
+    return;
+  }
+  activePlaylistId = pl.id;
+  saveJson(STORAGE_KEYS.ACTIVE_PL, activePlaylistId);
+  document.getElementById("epgRows").innerHTML = '<div class="status-banner">Oynatma listesi yükleniyor...</div>';
+
+  try {
+    if (pl.kind === "stalker") {
+      await loadStalkerPortal(pl.portalUrl, pl.mac, autoPlayFirst, pl.id);
+      return;
+    }
+    if (pl.kind === "xtream") {
+      await loadXtream(pl.host, pl.username, pl.password, autoPlayFirst, pl.id);
+      return;
+    }
+    if (pl.url && pl.url.includes("username=") && pl.url.includes("password=")) {
+      const u = new URL(pl.url);
+      const p = new URLSearchParams(u.search);
+      if (p.get("username") && p.get("password")) {
+        await loadXtream(`${u.protocol}//${u.host}`, p.get("username"), p.get("password"), autoPlayFirst, pl.id);
+        return;
+      }
+    }
+    const resp = await fetchSmart(pl.url);
+    const txt = await resp.text();
+    await parseM3UText(txt, autoPlayFirst, pl.id);
+  } catch (e) {
+    document.getElementById("epgRows").innerHTML = `<div class="status-banner" style="color:#fca5a5;">Liste yüklenemedi: ${e.message}</div>`;
+  }
+}
+
+async function openSeriesModal(ch) {
+  const list = document.getElementById("episodeList");
+  list.innerHTML = '<div style="color:#94a3b8;">Bölümler yükleniyor...</div>';
+  toggleModal("episodeModal", true);
+
+  if (!xtreamServer) {
+    list.innerHTML = '<div style="color:#fca5a5;">Dizi bölümleri için Xtream panel bağlantısı gereklidir.</div>';
+    return;
+  }
+
+  try {
+    const r = await fetchSmart(`${xtreamServer}/player_api.php?username=${encodeURIComponent(xtreamUser)}&password=${encodeURIComponent(xtreamPass)}&action=get_series_info&series_id=${ch.series_id}`);
+    const data = await r.json();
+    list.innerHTML = "";
+    if (data.episodes) {
+      Object.keys(data.episodes).forEach(season => {
+        data.episodes[season].forEach(ep => {
+          const card = document.createElement("div");
+          card.className = "ep-card";
+          card.innerHTML = `<div>S${season} E${ep.episode_num}</div><div style="font-size:12px;margin-top:4px;color:#f1f5f9;">${ep.title}</div>`;
+          card.addEventListener("click", () => {
+            const url = `${xtreamServer}/series/${xtreamUser}/${xtreamPass}/${ep.id}.${ep.container_extension || "mp4"}`;
+            toggleModal("episodeModal", false);
+            playChannel({ name: ep.title, group: ch.name, url, type: "VOD", playlistId: ch.playlistId || activePlaylistId });
+          });
+          list.appendChild(card);
+        });
+      });
+    }
+  } catch (e) {
+    list.innerHTML = `<div style="color:#fca5a5;">Hata: ${e.message}</div>`;
+  }
+}
+
+function renderSettingsTab(tabKey) {
+  document.querySelectorAll("#settingsTabs .s-tab").forEach(b => {
+    b.classList.toggle("active", b.getAttribute("data-stab") === tabKey);
+  });
+
+  const box = document.getElementById("settingsTabContent");
+
+  if (tabKey === "GENERAL") {
+    const backupObj = loadJson(STORAGE_KEYS.BACKUP, null);
+    box.innerHTML = `
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Açılışta uygulamayı otomatik başlat</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.autoLaunchOnStartup ? "on" : ""}" id="swAutoStartup"></button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Uyku modundan uyandığında uygulamayı otomatik başlat</div>
+          <div class="setting-sub">Tüm cihazlarda çalışmayabilir</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.autoLaunchOnWake ? "on" : ""}" id="swAutoWake"></button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Uygulama başlangıcında son kanalı aç</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.autoStartLastChannel !== false ? "on" : ""}" id="swAutoLastCh"></button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Çıkış için "Geri" düğmesine 2 kez basın</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.doubleBackToExit ? "on" : ""}" id="swDoubleBack"></button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">User-Agent</div>
+          <div class="setting-sub">${prefs.userAgent || "Ayarlanmadı"}</div>
+        </div>
+        <input type="text" class="modal-input" style="width:175px;margin:0;" id="inpGenUserAgent" value="${prefs.userAgent || ""}" placeholder="Örn: Lavf53.32.100">
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">UDP proxy (adres:port)</div>
+          <div class="setting-sub">${prefs.udpProxy || "Ayarlanmadı"}</div>
+        </div>
+        <input type="text" class="modal-input" style="width:175px;margin:0;" id="inpUdpProxy" value="${prefs.udpProxy || ""}" placeholder="Örn: 192.168.1.1:1234">
+      </div>
+
+      <button type="button" class="accordion-trigger" data-acc-key="GEN_BACKUP">
+        <span>Yedekleme ve Geri Yükleme</span>
+        <span class="accordion-arrow">▼</span>
+      </button>
+      <div class="accordion-panel" data-acc-panel="GEN_BACKUP">
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button type="button" class="secondary-btn" style="margin:0;" id="btnBackupData">Verileri yedekle</button>
+          <button type="button" class="primary-btn" style="margin:0;" id="btnRestoreData">Verileri geri yükle</button>
+        </div>
+        <div class="pl-counts" style="margin-top:6px;">${backupObj ? `Son yedek: ${new Date(backupObj.savedAt).toLocaleString("tr-TR")}` : "Henüz yedek alınmadı."}</div>
+      </div>
+    `;
+
+    bindAccordionButtons(box);
+
+    document.getElementById("swAutoStartup").addEventListener("click", (e) => {
+      prefs.autoLaunchOnStartup = !prefs.autoLaunchOnStartup;
+      e.currentTarget.classList.toggle("on", prefs.autoLaunchOnStartup);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swAutoWake").addEventListener("click", (e) => {
+      prefs.autoLaunchOnWake = !prefs.autoLaunchOnWake;
+      e.currentTarget.classList.toggle("on", prefs.autoLaunchOnWake);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swAutoLastCh").addEventListener("click", (e) => {
+      prefs.autoStartLastChannel = !(prefs.autoStartLastChannel !== false);
+      e.currentTarget.classList.toggle("on", prefs.autoStartLastChannel);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swDoubleBack").addEventListener("click", (e) => {
+      prefs.doubleBackToExit = !prefs.doubleBackToExit;
+      e.currentTarget.classList.toggle("on", prefs.doubleBackToExit);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("inpGenUserAgent").addEventListener("change", (e) => {
+      prefs.userAgent = (e.target.value || "").trim();
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderSettingsTab("GENERAL");
+    });
+    document.getElementById("inpUdpProxy").addEventListener("change", (e) => {
+      prefs.udpProxy = (e.target.value || "").trim();
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderSettingsTab("GENERAL");
+    });
+    document.getElementById("btnBackupData").addEventListener("click", () => {
+      const snap = { savedAt: Date.now(), playlists, activePlaylistId, favoriteUrls, prefs };
+      saveJson(STORAGE_KEYS.BACKUP, snap);
+      renderSettingsTab("GENERAL");
+    });
+    document.getElementById("btnRestoreData").addEventListener("click", () => {
+      const snap = loadJson(STORAGE_KEYS.BACKUP, null);
+      if (!snap) return;
+      playlists = snap.playlists || playlists;
+      activePlaylistId = snap.activePlaylistId || activePlaylistId;
+      favoriteUrls = snap.favoriteUrls || favoriteUrls;
+      prefs = { ...prefs, ...(snap.prefs || {}) };
+      saveJson(STORAGE_KEYS.PLAYLISTS, playlists);
+      saveJson(STORAGE_KEYS.ACTIVE_PL, activePlaylistId);
+      saveJson(STORAGE_KEYS.FAVS, favoriteUrls);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      applyAppearancePrefs();
+      renderGroupsColumn();
+      renderSettingsTab("GENERAL");
+    });
+    return;
+  }
+
+  if (tabKey === "PLAYLISTS") {
+    const sortedPlaylists = getSortedPlaylists();
+    const activePl = playlists.find(p => p.id === activePlaylistId) || sortedPlaylists[0] || null;
+    const allGroupNames = [...new Set(CHANNELS.map(c => c.group || "GENEL"))];
+    const hiddenSet = new Set(prefs.hiddenGroups || []);
+
+    const cardsHtml = sortedPlaylists.length
+      ? sortedPlaylists.map(pl => {
+          const isAct = pl.id === activePlaylistId;
+          const cnt = pl.counts || { channels: 0, movies: 0, series: 0 };
+          return `
+            <div class="playlist-card ${isAct ? "active-pl" : ""}">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <span class="pl-check">✓</span>
+                <div style="min-width:0;">
+                  <div class="pl-name">${pl.name}</div>
+                  <div class="pl-counts">Kanallar: ${cnt.channels}, filmler: ${cnt.movies}, diziler: ${cnt.series}</div>
+                  <div class="pl-counts">${getPlaylistLinkDisplay(pl)}</div>
+                </div>
+              </div>
+              <div class="pl-actions">
+                <button type="button" class="secondary-btn" data-pl-load="${pl.id}">Yükle</button>
+                <button type="button" class="btn-del-sm" data-pl-del="${pl.id}">Sil</button>
+              </div>
+            </div>
+          `;
+        }).join("")
+      : '<div style="color:#94a3b8;font-size:12px;margin-bottom:8px;">Henüz kayıtlı oynatma listesi yok.</div>';
+
+    const groupRowsHtml = allGroupNames.length
+      ? allGroupNames.map(g => {
+          const isVis = !hiddenSet.has(g);
+          return `
+            <div class="setting-row" style="padding:7px 0;">
+              <div class="setting-title" style="font-size:12.5px;">${g}</div>
+              <button type="button" class="toggle-switch ${isVis ? "on" : ""}" data-grp-toggle="${encodeURIComponent(g)}"></button>
+            </div>
+          `;
+        }).join("")
+      : '<div style="color:#94a3b8;font-size:11.5px;">Liste yüklendiğinde gruplar burada listelenir.</div>';
+
+    box.innerHTML = `
+      ${cardsHtml}
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Oynatma listesi ekle</div>
+          <div class="setting-sub">Yeni M3U, Xtream veya Stalker portal ekle</div>
+        </div>
+        <button type="button" class="secondary-btn" style="width:auto;margin:0;padding:6px 10px;" id="btnOpenAddPlAcc">Ekle</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Tüm oynatma listelerini güncelle</div>
+          <div class="setting-sub">${sortedPlaylists.length} liste</div>
+        </div>
+        <button type="button" class="secondary-btn" style="width:auto;margin:0;padding:6px 10px;" id="btnUpdateAllPls">Tümünü Güncelle</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Oynatma listeleri sıralaması</div>
+          <div class="setting-sub">${prefs.playlistSortOrder}</div>
+        </div>
+        <select class="modal-input" style="width:145px;margin:0;" id="selPlSortOrder">
+          <option ${prefs.playlistSortOrder === "Ada göre" ? "selected" : ""}>Ada göre</option>
+          <option ${prefs.playlistSortOrder === "Eklenme sırasına göre" ? "selected" : ""}>Eklenme sırasına göre</option>
+        </select>
+      </div>
+
+      <button type="button" class="primary-btn" style="margin-top:8px;" id="btnReorderPlaylists">Oynatma listelerini yeniden sırala</button>
+
+      <button type="button" class="accordion-trigger" data-acc-key="PL_SELECTED">
+        <span>Seçili Liste Ayarları</span>
+        <span class="accordion-arrow">▼</span>
+      </button>
+      <div class="accordion-panel" data-acc-panel="PL_SELECTED">
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Oynatma listesini etkinleştir</div>
+            <div class="setting-sub">Aktif oynatma listesini kullan</div>
+          </div>
+          <button type="button" class="toggle-switch ${prefs.playlistEnabled !== false ? "on" : ""}" id="swPlEnabled"></button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Oynatma listesi adı</div>
+            <div class="setting-sub">${activePl ? activePl.name : (prefs.playlistTitle || "Ayarlanmadı")}</div>
+          </div>
+          <input type="text" class="modal-input" style="width:185px;margin:0;" id="inpPlTitle" value="${activePl ? activePl.name : (prefs.playlistTitle || "")}" placeholder="Liste adı">
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">EPG kaynakları</div>
+            <div class="setting-sub">${prefs.epgUrl ? "1 kaynak" : `${prefs.epgSourcesCount || 0} kaynak`}</div>
+          </div>
+          <button type="button" class="secondary-btn" style="width:auto;margin:0;padding:6px 10px;" id="btnGoEpgFromPl">EPG Ayarı</button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Logo önceliği</div>
+            <div class="setting-sub">${prefs.logoPriority}</div>
+          </div>
+          <select class="modal-input" style="width:175px;margin:0;" id="selLogoPriority">
+            <option ${prefs.logoPriority === "Oynatma listesinden logoları tercih et" ? "selected" : ""}>Oynatma listesinden logoları tercih et</option>
+            <option ${prefs.logoPriority === "EPG logolarını tercih et" ? "selected" : ""}>EPG logolarını tercih et</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Yakalama</div>
+            <div class="setting-sub">${prefs.catchupMode}</div>
+          </div>
+          <select class="modal-input" style="width:140px;margin:0;" id="selCatchupMode">
+            <option ${prefs.catchupMode === "Xtream Kodu" ? "selected" : ""}>Xtream Kodu</option>
+            <option ${prefs.catchupMode === "Devre dışı" ? "selected" : ""}>Devre dışı</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">User-Agent</div>
+            <div class="setting-sub">${prefs.userAgent || "Ayarlanmadı"}</div>
+          </div>
+          <input type="text" class="modal-input" style="width:175px;margin:0;" id="inpUserAgent" value="${prefs.userAgent || ""}" placeholder="Örn: Lavf53.32.100">
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Xtream Kodu parametreleri</div>
+            <div class="setting-sub">${prefs.xtreamParams || "Varsayılan"}</div>
+          </div>
+          <input type="text" class="modal-input" style="width:175px;margin:0;" id="inpXtreamParams" value="${prefs.xtreamParams || ""}" placeholder="Örn: type=m3u_plus">
+        </div>
+      </div>
+
+      <button type="button" class="accordion-trigger" data-acc-key="PL_GROUPS">
+        <span>Grupları yönet • TV</span>
+        <span class="accordion-arrow">▼</span>
+      </button>
+      <div class="accordion-panel" data-acc-panel="PL_GROUPS">
+        <div class="group-manage-box">
+          <div class="setting-row" style="padding:6px 0;">
+            <div>
+              <div class="setting-title" style="font-size:12.5px;">Grup sıralaması</div>
+              <div class="setting-sub">${prefs.groupSortOrder}</div>
+            </div>
+            <select class="modal-input" style="width:175px;margin:0;" id="selGroupSort">
+              <option ${prefs.groupSortOrder === "Oynatma listesindeki sıralamaya göre" ? "selected" : ""}>Oynatma listesindeki sıralamaya göre</option>
+              <option ${prefs.groupSortOrder === "Alfabetik (A-Z)" ? "selected" : ""}>Alfabetik (A-Z)</option>
+              <option ${prefs.groupSortOrder === "Özel sıralama" ? "selected" : ""}>Özel sıralama</option>
+            </select>
+          </div>
+
+          <div class="group-manage-actions">
+            <button type="button" id="btnReorderGroups">Grupları yeniden sırala</button>
+            <button type="button" id="btnShowAllGroups">Tüm grupları göster</button>
+            <button type="button" id="btnHideAllGroups">Tüm grupları gizle</button>
+          </div>
+
+          <div class="setting-row" style="padding:6px 0;">
+            <div>
+              <div class="setting-title" style="font-size:12.5px;">Yeni eklenen grupları göster</div>
+            </div>
+            <button type="button" class="toggle-switch ${prefs.showNewGroups !== false ? "on" : ""}" id="swShowNewGroups"></button>
+          </div>
+
+          <div class="group-manage-list">
+            ${groupRowsHtml}
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="accordion-trigger" data-acc-key="PL_UPDATE">
+        <span>Güncelleme seçenekleri</span>
+        <span class="accordion-arrow">▼</span>
+      </button>
+      <div class="accordion-panel" data-acc-panel="PL_UPDATE">
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Güncelleme aralığı, saat</div>
+            <div class="setting-sub">${prefs.playlistUpdateHours}</div>
+          </div>
+          <input type="number" class="modal-input" style="width:74px;margin:0;" id="inpPlUpdateHours" value="${prefs.playlistUpdateHours}" min="1" max="168">
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Uygulama açılışında güncelle</div>
+          </div>
+          <button type="button" class="toggle-switch ${prefs.updatePlaylistOnLaunch ? "on" : ""}" id="swUpdatePlLaunch"></button>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button type="button" class="secondary-btn" style="margin:0;" id="btnUpdateActivePl">Oynatma listesini güncelle</button>
+          <button type="button" class="btn-del-sm" style="padding:10px 14px;" id="btnDeleteActivePl">Oynatma listesini sil</button>
+        </div>
+      </div>
+
+      <button type="button" class="accordion-trigger" data-acc-key="PL_ADD_NEW">
+        <span>Yeni Oynatma Listesi Ekle (M3U / Xtream / Stalker)</span>
+        <span class="accordion-arrow">▼</span>
+      </button>
+      <div class="accordion-panel" data-acc-panel="PL_ADD_NEW">
+        <div style="margin-top:6px;">
+          <label class="field-label">Panel İsmi (İsteğe Bağlı)</label>
+          <input type="text" class="modal-input" id="newPlName" placeholder="Örn: 2. Panel / NeXo">
+
+          <label class="field-label">M3U / get.php Linki</label>
+          <input type="text" class="modal-input" id="newM3uUrl" placeholder="http://sunucu:port/get.php?username=...&password=...">
+          <button type="button" class="primary-btn" id="btnAddM3u">M3U Linki Ekle ve Yükle</button>
+
+          <label class="field-label">Xtream Sunucu (Host / Port)</label>
+          <input type="text" class="modal-input" id="newXtHost" placeholder="http://sunucu:port">
+          <div class="grid-2">
+            <div>
+              <label class="field-label">Kullanıcı Adı</label>
+              <input type="text" class="modal-input" id="newXtUser" placeholder="kullanici">
+            </div>
+            <div>
+              <label class="field-label">Şifre</label>
+              <input type="password" class="modal-input" id="newXtPass" placeholder="sifre">
+            </div>
+          </div>
+          <button type="button" class="secondary-btn" id="btnAddXtream">Xtream Linki Ekle ve Yükle</button>
+
+          <label class="field-label">Stalker Portal URL</label>
+          <input type="text" class="modal-input" id="newStalkerUrl" placeholder="http://portal-adresi:port/c/">
+          <label class="field-label">MAC Adresi</label>
+          <input type="text" class="modal-input" id="newStalkerMac" placeholder="00:1A:79:XX:XX:XX">
+          <button type="button" class="primary-btn" id="btnAddStalker">Stalker Portal Ekle ve Yükle</button>
+        </div>
+      </div>
+    `;
+
+    bindAccordionButtons(box);
+
+    document.getElementById("btnOpenAddPlAcc").addEventListener("click", () => {
+      openSections["PL_ADD_NEW"] = true;
+      renderSettingsTab("PLAYLISTS");
+      setTimeout(() => document.getElementById("newPlName")?.focus(), 40);
+    });
+
+    document.getElementById("btnUpdateAllPls").addEventListener("click", () => {
+      if (activePl) {
+        toggleModal("settingsModal", false);
+        loadPlaylist(activePl, false);
+      }
+    });
+
+    document.getElementById("selPlSortOrder").addEventListener("change", (e) => {
+      prefs.playlistSortOrder = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderSettingsTab("PLAYLISTS");
+    });
+
+    document.getElementById("btnReorderPlaylists").addEventListener("click", () => {
+      prefs.playlistSortOrder = "Ada göre";
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderSettingsTab("PLAYLISTS");
+    });
+
+    document.getElementById("swPlEnabled").addEventListener("click", (e) => {
+      prefs.playlistEnabled = !(prefs.playlistEnabled !== false);
+      e.currentTarget.classList.toggle("on", prefs.playlistEnabled);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderGroupsColumn();
+    });
+
+    document.getElementById("inpPlTitle").addEventListener("change", (e) => {
+      const val = (e.target.value || "").trim();
+      prefs.playlistTitle = val;
+      if (activePl) {
+        playlists = playlists.map(p => p.id === activePl.id ? { ...p, name: val || p.name } : p);
+        saveJson(STORAGE_KEYS.PLAYLISTS, playlists);
+      }
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+
+    document.getElementById("btnGoEpgFromPl").addEventListener("click", () => renderSettingsTab("EPG"));
+
+    document.getElementById("selLogoPriority").addEventListener("change", (e) => {
+      prefs.logoPriority = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+
+    document.getElementById("selCatchupMode").addEventListener("change", (e) => {
+      prefs.catchupMode = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+
+    document.getElementById("inpUserAgent").addEventListener("change", (e) => {
+      prefs.userAgent = (e.target.value || "").trim();
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+
+    document.getElementById("inpXtreamParams").addEventListener("change", (e) => {
+      prefs.xtreamParams = (e.target.value || "").trim();
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+
+    document.getElementById("selGroupSort").addEventListener("change", (e) => {
+      prefs.groupSortOrder = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderGroupsColumn();
+      renderSettingsTab("PLAYLISTS");
+    });
+
+    document.getElementById("btnReorderGroups").addEventListener("click", () => {
+      prefs.groupSortOrder = "Özel sıralama";
+      prefs.customGroupOrder = [...new Set(CHANNELS.map(c => c.group || "GENEL"))].sort((a, b) => a.localeCompare(b, "tr", { sensitivity: "base" }));
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderGroupsColumn();
+      renderSettingsTab("PLAYLISTS");
+    });
+
+    document.getElementById("btnShowAllGroups").addEventListener("click", () => {
+      prefs.hiddenGroups = [];
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderGroupsColumn();
+      renderSettingsTab("PLAYLISTS");
+    });
+
+    document.getElementById("btnHideAllGroups").addEventListener("click", () => {
+      prefs.hiddenGroups = [...new Set(CHANNELS.map(c => c.group || "GENEL"))];
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderGroupsColumn();
+      renderSettingsTab("PLAYLISTS");
+    });
+
+    document.getElementById("swShowNewGroups").addEventListener("click", (e) => {
+      prefs.showNewGroups = !(prefs.showNewGroups !== false);
+      e.currentTarget.classList.toggle("on", prefs.showNewGroups);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+
+    box.querySelectorAll("[data-grp-toggle]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const gName = decodeURIComponent(btn.getAttribute("data-grp-toggle"));
+        const curHidden = new Set(prefs.hiddenGroups || []);
+        if (curHidden.has(gName)) curHidden.delete(gName);
+        else curHidden.add(gName);
+        prefs.hiddenGroups = [...curHidden];
+        saveJson(STORAGE_KEYS.PREFS, prefs);
+        renderGroupsColumn();
+        renderSettingsTab("PLAYLISTS");
+      });
+    });
+
+    document.getElementById("inpPlUpdateHours").addEventListener("change", (e) => {
+      prefs.playlistUpdateHours = Math.max(1, Number(e.target.value) || 24);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+
+    document.getElementById("swUpdatePlLaunch").addEventListener("click", (e) => {
+      prefs.updatePlaylistOnLaunch = !prefs.updatePlaylistOnLaunch;
+      e.currentTarget.classList.toggle("on", prefs.updatePlaylistOnLaunch);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+
+    document.getElementById("btnUpdateActivePl").addEventListener("click", () => {
+      if (activePl) {
+        toggleModal("settingsModal", false);
+        loadPlaylist(activePl, false);
+      }
+    });
+
+    document.getElementById("btnDeleteActivePl").addEventListener("click", () => {
+      if (!activePl) return;
+      playlists = playlists.filter(p => p.id !== activePl.id);
+      activePlaylistId = playlists[0]?.id || "";
+      saveJson(STORAGE_KEYS.PLAYLISTS, playlists);
+      saveJson(STORAGE_KEYS.ACTIVE_PL, activePlaylistId);
+      CHANNELS = [];
+      renderGroupsColumn();
+      renderSettingsTab("PLAYLISTS");
+    });
+
+    box.querySelectorAll("[data-pl-load]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const found = playlists.find(p => p.id === btn.getAttribute("data-pl-load"));
+        if (found) {
+          toggleModal("settingsModal", false);
+          loadPlaylist(found, true);
+        }
+      });
+    });
+
+    box.querySelectorAll("[data-pl-del]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-pl-del");
+        playlists = playlists.filter(p => p.id !== id);
+        saveJson(STORAGE_KEYS.PLAYLISTS, playlists);
+        if (activePlaylistId === id) {
+          activePlaylistId = playlists[0]?.id || "";
+          saveJson(STORAGE_KEYS.ACTIVE_PL, activePlaylistId);
+        }
+        renderSettingsTab("PLAYLISTS");
+        renderGroupsColumn();
+      });
+    });
+
+    document.getElementById("btnAddM3u").addEventListener("click", () => {
+      const url = (document.getElementById("newM3uUrl").value || "").trim();
+      const customName = (document.getElementById("newPlName").value || "").trim();
+      if (!url) return alert("Lütfen bir M3U linki girin.");
+      let fallbackName = `Liste ${playlists.length + 1}`;
+      try { fallbackName = new URL(url).host || fallbackName; } catch (e) {}
+      const item = {
+        id: "pl_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        kind: "m3u",
+        name: customName || fallbackName,
+        url,
+        counts: { channels: 0, movies: 0, series: 0 }
+      };
+      playlists = [item, ...playlists];
+      activePlaylistId = item.id;
+      saveJson(STORAGE_KEYS.PLAYLISTS, playlists);
+      saveJson(STORAGE_KEYS.ACTIVE_PL, activePlaylistId);
+      toggleModal("settingsModal", false);
+      loadPlaylist(item, true);
+    });
+
+    document.getElementById("btnAddXtream").addEventListener("click", () => {
+      const host = normalizeHost(document.getElementById("newXtHost").value);
+      const username = (document.getElementById("newXtUser").value || "").trim();
+      const password = (document.getElementById("newXtPass").value || "").trim();
+      const customName = (document.getElementById("newPlName").value || "").trim();
+      if (!host || !username || !password) return alert("Sunucu, kullanıcı adı ve şifre zorunludur.");
+      let hostLabel = host;
+      try { hostLabel = new URL(host).host; } catch (e) {}
+      const item = {
+        id: "pl_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        kind: "xtream",
+        name: customName || `${hostLabel} (${username})`,
+        host,
+        username,
+        password,
+        counts: { channels: 0, movies: 0, series: 0 }
+      };
+      playlists = [item, ...playlists];
+      activePlaylistId = item.id;
+      saveJson(STORAGE_KEYS.PLAYLISTS, playlists);
+      saveJson(STORAGE_KEYS.ACTIVE_PL, activePlaylistId);
+      toggleModal("settingsModal", false);
+      loadPlaylist(item, true);
+    });
+
+    document.getElementById("btnAddStalker").addEventListener("click", () => {
+      const portalUrl = normalizeStalkerBaseUrl(document.getElementById("newStalkerUrl").value);
+      const mac = normalizeMacAddress(document.getElementById("newStalkerMac").value);
+      const customName = (document.getElementById("newPlName").value || "").trim();
+      if (!portalUrl || !mac) return alert("Stalker portal URL ve MAC adresi zorunludur.");
+      let hostLabel = portalUrl;
+      try { hostLabel = new URL(portalUrl).host; } catch (e) {}
+      const item = {
+        id: "pl_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        kind: "stalker",
+        name: customName || `${hostLabel} [${mac}]`,
+        portalUrl,
+        mac,
+        counts: { channels: 0, movies: 0, series: 0 }
+      };
+      playlists = [item, ...playlists];
+      activePlaylistId = item.id;
+      saveJson(STORAGE_KEYS.PLAYLISTS, playlists);
+      saveJson(STORAGE_KEYS.ACTIVE_PL, activePlaylistId);
+      toggleModal("settingsModal", false);
+      loadPlaylist(item, true);
+    });
+    return;
+  }
+
+  if (tabKey === "EPG") {
+    box.innerHTML = `
+      <label class="field-label">EPG kaynakları (XMLTV URL)</label>
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <input type="text" class="modal-input" style="margin:0;" id="inpEpgUrl" value="${prefs.epgUrl || ""}" placeholder="http://sunucu:port/xmltv.php?username=...&password=...">
+        <button type="button" class="secondary-btn" style="width:auto;margin:0;white-space:nowrap;" id="btnLoadEpgNow">EPG Yükle</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">EPG'nin tutulacağı gün sayısı</div>
+          <div class="setting-sub">${prefs.epgDays}</div>
+        </div>
+        <input type="number" class="modal-input" style="width:74px;margin:0;" id="inpEpgDays" value="${prefs.epgDays}" min="1" max="14">
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Program açıklamaları saklansın</div>
+          <div class="setting-sub">Sağ üstteki açıklama metnini gizler</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.hideProgramDesc ? "on" : ""}" id="swHideDesc"></button>
+      </div>
+
+      <button type="button" class="accordion-trigger" data-acc-key="EPG_UPDATE">
+        <span>Güncelleme seçenekleri</span>
+        <span class="accordion-arrow">▼</span>
+      </button>
+      <div class="accordion-panel" data-acc-panel="EPG_UPDATE">
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Güncelleme aralığı, saat</div>
+            <div class="setting-sub">${prefs.epgIntervalHours}</div>
+          </div>
+          <input type="number" class="modal-input" style="width:74px;margin:0;" id="inpEpgHours" value="${prefs.epgIntervalHours}" min="1" max="168">
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Uygulama açılışında güncelle</div>
+          </div>
+          <button type="button" class="toggle-switch ${prefs.updateEpgOnLaunch ? "on" : ""}" id="swUpdateEpgLaunch"></button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Oynatma listesi değiştiğinde güncelle</div>
+          </div>
+          <button type="button" class="toggle-switch ${prefs.updateEpgOnPlaylistChange ? "on" : ""}" id="swUpdateEpgPlChange"></button>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button type="button" class="secondary-btn" style="margin:0;" id="btnEpgUpdateAction">EPG'yi güncelle</button>
+          <button type="button" class="btn-del-sm" style="padding:10px 14px;" id="btnEpgClearAction">EPG'yi temizle</button>
+        </div>
+      </div>
+    `;
+
+    bindAccordionButtons(box);
+
+    document.getElementById("btnLoadEpgNow").addEventListener("click", () => {
+      prefs.epgUrl = (document.getElementById("inpEpgUrl").value || "").trim();
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      if (prefs.epgUrl) loadXmltvEpg(prefs.epgUrl);
+    });
+    document.getElementById("inpEpgDays").addEventListener("change", (e) => {
+      prefs.epgDays = Math.max(1, Number(e.target.value) || 7);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swHideDesc").addEventListener("click", (e) => {
+      prefs.hideProgramDesc = !prefs.hideProgramDesc;
+      e.currentTarget.classList.toggle("on", prefs.hideProgramDesc);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      applyAppearancePrefs();
+    });
+    document.getElementById("inpEpgHours").addEventListener("change", (e) => {
+      prefs.epgIntervalHours = Math.max(1, Number(e.target.value) || 24);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swUpdateEpgLaunch").addEventListener("click", (e) => {
+      prefs.updateEpgOnLaunch = !prefs.updateEpgOnLaunch;
+      e.currentTarget.classList.toggle("on", prefs.updateEpgOnLaunch);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swUpdateEpgPlChange").addEventListener("click", (e) => {
+      prefs.updateEpgOnPlaylistChange = !prefs.updateEpgOnPlaylistChange;
+      e.currentTarget.classList.toggle("on", prefs.updateEpgOnPlaylistChange);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("btnEpgUpdateAction").addEventListener("click", () => {
+      prefs.epgUrl = (document.getElementById("inpEpgUrl").value || "").trim();
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      if (prefs.epgUrl) loadXmltvEpg(prefs.epgUrl);
+    });
+    document.getElementById("btnEpgClearAction").addEventListener("click", () => {
+      epgByChannelId.clear();
+      epgByChannelName.clear();
+      CHANNELS.forEach(c => { c.nowProg = ""; c.nextProg = ""; c.desc = ""; c.timeRange = ""; });
+      renderGroupsColumn();
+      if (activeChannel) updateProgramInfoPanel(activeChannel);
+    });
+    return;
+  }
+
+  if (tabKey === "APPEARANCE") {
+    box.innerHTML = `
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">TV rehberi</div>
+          <div class="setting-sub">${prefs.appearanceTvGuide}</div>
+        </div>
+        <select class="modal-input" style="width:130px;margin:0;" id="selAppTvGuide">
+          <option ${prefs.appearanceTvGuide === "Varsayılan" ? "selected" : ""}>Varsayılan</option>
+          <option ${prefs.appearanceTvGuide === "Kompakt" ? "selected" : ""}>Kompakt</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Oynatıcı</div>
+          <div class="setting-sub">${prefs.appearancePlayer}</div>
+        </div>
+        <select class="modal-input" style="width:130px;margin:0;" id="selAppPlayer">
+          <option ${prefs.appearancePlayer === "Varsayılan" ? "selected" : ""}>Varsayılan</option>
+          <option ${prefs.appearancePlayer === "Geniş" ? "selected" : ""}>Geniş</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Gruplar</div>
+          <div class="setting-sub">${prefs.appearanceGroups}</div>
+        </div>
+        <select class="modal-input" style="width:130px;margin:0;" id="selAppGroups">
+          <option ${prefs.appearanceGroups === "Varsayılan" ? "selected" : ""}>Varsayılan</option>
+          <option ${prefs.appearanceGroups === "Sıkı" ? "selected" : ""}>Sıkı</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Logolar</div>
+          <div class="setting-sub">${prefs.appearanceLogos}</div>
+        </div>
+        <select class="modal-input" style="width:130px;margin:0;" id="selAppLogos">
+          <option ${prefs.appearanceLogos === "Göster" ? "selected" : ""}>Göster</option>
+          <option ${prefs.appearanceLogos === "Gizle" ? "selected" : ""}>Gizle</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Dil seçimi</div>
+          <div class="setting-sub">${prefs.language}</div>
+        </div>
+        <select class="modal-input" style="width:130px;margin:0;" id="selLang">
+          <option ${prefs.language === "Sistem" ? "selected" : ""}>Sistem</option>
+          <option ${prefs.language === "Türkçe" ? "selected" : ""}>Türkçe</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Yazı tipi boyutu</div>
+          <div class="setting-sub">${prefs.fontSize}</div>
+        </div>
+        <select class="modal-input" style="width:130px;margin:0;" id="selFontSize">
+          <option ${prefs.fontSize === "Küçük" ? "selected" : ""}>Küçük</option>
+          <option ${prefs.fontSize === "Orta" ? "selected" : ""}>Orta</option>
+          <option ${prefs.fontSize === "Büyük" ? "selected" : ""}>Büyük</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Renk teması</div>
+          <div class="setting-sub">${prefs.themeMode} • ${prefs.themeAccent}</div>
+        </div>
+        <select class="modal-input" style="width:130px;margin:0;" id="selAccent">
+          <option ${prefs.themeAccent === "Mavi" ? "selected" : ""}>Mavi</option>
+          <option ${prefs.themeAccent === "Altın" ? "selected" : ""}>Altın</option>
+          <option ${prefs.themeAccent === "Zümrüt" ? "selected" : ""}>Zümrüt</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Kullanıcı ara yüzü şeffaflığı, %</div>
+          <div class="setting-sub">${prefs.uiOpacity}</div>
+        </div>
+        <input type="number" class="modal-input" style="width:80px;margin:0;" id="inpUiOpacity" value="${prefs.uiOpacity}" min="0" max="100">
+      </div>
+    `;
+
+    document.getElementById("selAppTvGuide").addEventListener("change", (e) => {
+      prefs.appearanceTvGuide = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("selAppPlayer").addEventListener("change", (e) => {
+      prefs.appearancePlayer = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("selAppGroups").addEventListener("change", (e) => {
+      prefs.appearanceGroups = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("selAppLogos").addEventListener("change", (e) => {
+      prefs.appearanceLogos = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderEpgTable(currentRenderedList);
+    });
+    document.getElementById("selLang").addEventListener("change", (e) => {
+      prefs.language = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("selFontSize").addEventListener("change", (e) => {
+      prefs.fontSize = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      applyAppearancePrefs();
+    });
+    document.getElementById("selAccent").addEventListener("change", (e) => {
+      prefs.themeAccent = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      applyAppearancePrefs();
+    });
+    document.getElementById("inpUiOpacity").addEventListener("change", (e) => {
+      prefs.uiOpacity = Math.max(0, Math.min(100, Number(e.target.value) || 50));
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    return;
+  }
+
+  if (tabKey === "PLAYBACK") {
+    box.innerHTML = `
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Arabellek boyutu</div>
+          <div class="setting-sub">${prefs.bufferSize}</div>
+        </div>
+        <select class="modal-input" style="width:120px;margin:0;" id="selBuffer">
+          <option ${prefs.bufferSize === "Küçük" ? "selected" : ""}>Küçük</option>
+          <option ${prefs.bufferSize === "Büyük" ? "selected" : ""}>Büyük</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Ses kod çözücüsü</div>
+          <div class="setting-sub">${prefs.audioDecoder}</div>
+        </div>
+        <select class="modal-input" style="width:120px;margin:0;" id="selAudioDec">
+          <option ${prefs.audioDecoder === "Donanım" ? "selected" : ""}>Donanım</option>
+          <option ${prefs.audioDecoder === "Yazılım" ? "selected" : ""}>Yazılım</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Video kod çözücüsü</div>
+          <div class="setting-sub">${prefs.videoDecoder}</div>
+        </div>
+        <select class="modal-input" style="width:120px;margin:0;" id="selVideoDec">
+          <option ${prefs.videoDecoder === "Donanım" ? "selected" : ""}>Donanım</option>
+          <option ${prefs.videoDecoder === "Yazılım" ? "selected" : ""}>Yazılım</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Otomatik kare hızı (AFR)</div>
+          <div class="setting-sub">${prefs.autoFrameRate ? "Açık" : "Kapalı"}</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.autoFrameRate ? "on" : ""}" id="swAfr"></button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Varsayılan olarak surround ses parçasını seç</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.preferSurroundAudio ? "on" : ""}" id="swSurround"></button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Ses doğrudan geçişi (passthrough)</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.audioPassthrough ? "on" : ""}" id="swPassthrough"></button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Harici oynatıcı kullan</div>
+          <div class="setting-sub">${prefs.useExternalPlayer ? "Evet" : "Hayır"}</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.useExternalPlayer ? "on" : ""}" id="swExtPlayer"></button>
+      </div>
+
+      <button type="button" class="accordion-trigger" data-acc-key="PB_SEEK">
+        <span>Sarma</span>
+        <span class="accordion-arrow">▼</span>
+      </button>
+      <div class="accordion-panel" data-acc-panel="PB_SEEK">
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Yakalama izlerken sarmak/duraklatmak için RW/FF/Duraklat tuşlarını kullanın</div>
+          </div>
+          <button type="button" class="toggle-switch ${prefs.rewFfPauseCatchup !== false ? "on" : ""}" id="swPbCatchupKeys"></button>
+        </div>
+      </div>
+    `;
+
+    bindAccordionButtons(box);
+
+    document.getElementById("selBuffer").addEventListener("change", (e) => {
+      prefs.bufferSize = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("selAudioDec").addEventListener("change", (e) => {
+      prefs.audioDecoder = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("selVideoDec").addEventListener("change", (e) => {
+      prefs.videoDecoder = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swAfr").addEventListener("click", (e) => {
+      prefs.autoFrameRate = !prefs.autoFrameRate;
+      e.currentTarget.classList.toggle("on", prefs.autoFrameRate);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swSurround").addEventListener("click", (e) => {
+      prefs.preferSurroundAudio = !prefs.preferSurroundAudio;
+      e.currentTarget.classList.toggle("on", prefs.preferSurroundAudio);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swPassthrough").addEventListener("click", (e) => {
+      prefs.audioPassthrough = !prefs.audioPassthrough;
+      e.currentTarget.classList.toggle("on", prefs.audioPassthrough);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swExtPlayer").addEventListener("click", (e) => {
+      prefs.useExternalPlayer = !prefs.useExternalPlayer;
+      e.currentTarget.classList.toggle("on", prefs.useExternalPlayer);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swPbCatchupKeys").addEventListener("click", (e) => {
+      prefs.rewFfPauseCatchup = !(prefs.rewFfPauseCatchup !== false);
+      e.currentTarget.classList.toggle("on", prefs.rewFfPauseCatchup);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    return;
+  }
+
+  if (tabKey === "REMOTE") {
+    box.innerHTML = `
+      <button type="button" class="accordion-trigger" data-acc-key="REM_SEEK">
+        <span>Sarma seçenekleri</span>
+        <span class="accordion-arrow">▼</span>
+      </button>
+      <div class="accordion-panel" data-acc-panel="REM_SEEK">
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Yakalama izlerken sarmak/duraklatmak için RW/FF/Duraklat tuşlarını kullanın</div>
+          </div>
+          <button type="button" class="toggle-switch ${prefs.rewFfPauseCatchup !== false ? "on" : ""}" id="swRem1"></button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Canlı akışta geri sarmak için RW'yi kullanın</div>
+          </div>
+          <button type="button" class="toggle-switch ${prefs.rewRewindLive ? "on" : ""}" id="swRem2"></button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Yakalama izlerken sarmak için Sol/Sağ tuşlarını kullanın</div>
+          </div>
+          <button type="button" class="toggle-switch ${prefs.leftRightSeekCatchup ? "on" : ""}" id="swRem3"></button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Canlı akışı geri sarmak için Sol tuşunu kullanın</div>
+          </div>
+          <button type="button" class="toggle-switch ${prefs.leftRewindLive ? "on" : ""}" id="swRem4"></button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Yakalama izlerken sarmak için Aşağı/Yukarı tuşlarını kullanın</div>
+          </div>
+          <button type="button" class="toggle-switch ${prefs.upDownSeekCatchup ? "on" : ""}" id="swRem5"></button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Canlı akışı geri sarmak için Aşağı tuşunu kullanın</div>
+          </div>
+          <button type="button" class="toggle-switch ${prefs.downRewindLive ? "on" : ""}" id="swRem6"></button>
+        </div>
+      </div>
+    `;
+
+    bindAccordionButtons(box);
+
+    const bindRem = (id, key) => {
+      document.getElementById(id).addEventListener("click", (e) => {
+        prefs[key] = !prefs[key];
+        e.currentTarget.classList.toggle("on", prefs[key]);
+        saveJson(STORAGE_KEYS.PREFS, prefs);
+      });
+    };
+    bindRem("swRem1", "rewFfPauseCatchup");
+    bindRem("swRem2", "rewRewindLive");
+    bindRem("swRem3", "leftRightSeekCatchup");
+    bindRem("swRem4", "leftRewindLive");
+    bindRem("swRem5", "upDownSeekCatchup");
+    bindRem("swRem6", "downRewindLive");
+    return;
+  }
+
+  if (tabKey === "PARENTAL") {
+    box.innerHTML = `
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Ebeveyn denetimleri</div>
+          <div class="setting-sub">${prefs.parentalEnabled ? "Açık" : "Kapalı"}</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.parentalEnabled ? "on" : ""}" id="swParMain"></button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">PIN değiştir</div>
+          <div class="setting-sub">Mevcut PIN: ${prefs.parentalPin || "0000"}</div>
+        </div>
+        <input type="password" class="modal-input" style="width:110px;margin:0;" id="inpParPin" value="${prefs.parentalPin || "0000"}" maxlength="8">
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">PIN giriş yöntemi</div>
+          <div class="setting-sub">${prefs.pinInputMethod}</div>
+        </div>
+        <select class="modal-input" style="width:120px;margin:0;" id="selPinMethod">
+          <option ${prefs.pinInputMethod === "Seçici" ? "selected" : ""}>Seçici</option>
+          <option ${prefs.pinInputMethod === "Klavye" ? "selected" : ""}>Klavye</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Kilidi açtıktan sonra PIN girişi gerekmesin</div>
+          <div class="setting-sub">${prefs.skipPinAfterUnlock ? "Evet" : "Her zaman gereksin"}</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.skipPinAfterUnlock ? "on" : ""}" id="swSkipPin"></button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Yalnızca kanallar için gerekmesin</div>
+        </div>
+        <button type="button" class="toggle-switch ${prefs.skipPinForChannelsOnly ? "on" : ""}" id="swSkipChOnly"></button>
+      </div>
+
+      <button type="button" class="accordion-trigger" data-acc-key="PAR_REQ">
+        <span>PIN iste</span>
+        <span class="accordion-arrow">▼</span>
+      </button>
+      <div class="accordion-panel" data-acc-panel="PAR_REQ">
+        <div class="setting-row">
+          <div><div class="setting-title">Ayarlar</div></div>
+          <button type="button" class="toggle-switch ${prefs.pinRequireSettings ? "on" : ""}" id="swPinSet"></button>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-title">Ayarlar | Oynatma Listesi</div></div>
+          <button type="button" class="toggle-switch ${prefs.pinRequirePlaylistSettings ? "on" : ""}" id="swPinPl"></button>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-title">Ayarlar | EPG</div></div>
+          <button type="button" class="toggle-switch ${prefs.pinRequireEpgSettings ? "on" : ""}" id="swPinEpg"></button>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-title">Kanal ayarları</div></div>
+          <button type="button" class="toggle-switch ${prefs.pinRequireChannelSettings ? "on" : ""}" id="swPinCh"></button>
+        </div>
+      </div>
+    `;
+
+    bindAccordionButtons(box);
+
+    document.getElementById("swParMain").addEventListener("click", (e) => {
+      prefs.parentalEnabled = !prefs.parentalEnabled;
+      e.currentTarget.classList.toggle("on", prefs.parentalEnabled);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderSettingsTab("PARENTAL");
+    });
+    document.getElementById("inpParPin").addEventListener("change", (e) => {
+      prefs.parentalPin = (e.target.value || "0000").trim();
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("selPinMethod").addEventListener("change", (e) => {
+      prefs.pinInputMethod = e.target.value;
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+    });
+    document.getElementById("swSkipPin").addEventListener("click", (e) => {
+      prefs.skipPinAfterUnlock = !prefs.skipPinAfterUnlock;
+      e.currentTarget.classList.toggle("on", prefs.skipPinAfterUnlock);
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderSettingsTab("PARENTAL");
+    });
+    const bindPar = (id, key) => {
+      document.getElementById(id).addEventListener("click", (e) => {
+        prefs[key] = !prefs[key];
+        e.currentTarget.classList.toggle("on", prefs[key]);
+        saveJson(STORAGE_KEYS.PREFS, prefs);
+      });
+    };
+    bindPar("swSkipChOnly", "skipPinForChannelsOnly");
+    bindPar("swPinSet", "pinRequireSettings");
+    bindPar("swPinPl", "pinRequirePlaylistSettings");
+    bindPar("swPinEpg", "pinRequireEpgSettings");
+    bindPar("swPinCh", "pinRequireChannelSettings");
+    return;
+  }
+
+  if (tabKey === "OTHER") {
+    box.innerHTML = `
+      <label class="field-label">Arama</label>
+      <input type="text" class="modal-input" id="inpOtherSearch" value="${prefs.searchQuery || ""}" placeholder="Kanal, film veya dizi ara...">
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Hatırlatıcılar</div>
+          <div class="setting-sub">${(prefs.reminders || []).length} kayıtlı hatırlatıcı</div>
+        </div>
+        <button type="button" class="secondary-btn" style="width:auto;margin:0;padding:6px 10px;" id="btnAddCurrentReminder">Aktif Kanala Ekle</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Kayıtlar</div>
+          <div class="setting-sub">${(prefs.recordings || []).length} kayıt</div>
+        </div>
+        <button type="button" class="secondary-btn" style="width:auto;margin:0;padding:6px 10px;" id="btnMarkRecording">Kayıt İşaretle</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">VOD</div>
+          <div class="setting-sub">Filmler bölümüne doğrudan geç</div>
+        </div>
+        <button type="button" class="secondary-btn" style="width:auto;margin:0;padding:6px 10px;" id="btnJumpVod">VOD Aç</button>
+      </div>
+    `;
+
+    document.getElementById("inpOtherSearch").addEventListener("input", (e) => {
+      prefs.searchQuery = e.target.value || "";
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      currentSection = "SEARCH";
+      selectedGroupKey = "ALL";
+      renderGroupsColumn();
+    });
+    document.getElementById("btnAddCurrentReminder").addEventListener("click", () => {
+      if (!activeChannel) return;
+      prefs.reminders = [...(prefs.reminders || []), { name: activeChannel.name, time: Date.now() }];
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderSettingsTab("OTHER");
+    });
+    document.getElementById("btnMarkRecording").addEventListener("click", () => {
+      if (!activeChannel) return;
+      prefs.recordings = [...(prefs.recordings || []), { name: activeChannel.name, time: Date.now() }];
+      saveJson(STORAGE_KEYS.PREFS, prefs);
+      renderSettingsTab("OTHER");
+    });
+    document.getElementById("btnJumpVod").addEventListener("click", () => {
+      currentSection = "VOD";
+      selectedGroupKey = "ALL";
+      document.querySelectorAll("#railNav .rail-btn").forEach(b => {
+        b.classList.toggle("active", b.getAttribute("data-section") === "VOD");
+      });
+      toggleModal("settingsModal", false);
+      renderGroupsColumn();
+    });
+    return;
+  }
+
+  if (tabKey === "ABOUT") {
+    const activePl = playlists.find(p => p.id === activePlaylistId) || null;
+    box.innerHTML = `
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">NeXo PLAYER</div>
+          <div class="setting-sub">Sürüm 20.0 • HTML / HLS / Xtream / M3U / Stalker</div>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Aktif Oynatma Listesi</div>
+          <div class="setting-sub">${activePl ? activePl.name : "Seçili liste yok"}</div>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Yüklü Öğe Sayısı</div>
+          <div class="setting-sub">Toplam: ${CHANNELS.length} • Favori: ${favoriteUrls.length}</div>
+        </div>
+      </div>
+    `;
+  }
+}
+
+function handleRemoteKeyDown(e) {
+  const key = e.key;
+  const code = e.code;
+  const kCode = e.keyCode || 0;
+  const target = e.target;
+  const isTextInput = target && (
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT"
+  );
+
+  const isUp = key === "ArrowUp" || code === "ArrowUp" || kCode === 38;
+  const isDown = key === "ArrowDown" || code === "ArrowDown" || kCode === 40;
+  const isLeft = key === "ArrowLeft" || code === "ArrowLeft" || kCode === 37;
+  const isRight = key === "ArrowRight" || code === "ArrowRight" || kCode === 39;
+  const isOk = key === "Enter" || key === "Select" || code === "Enter" || code === "NumpadEnter" || kCode === 13 || kCode === 23;
+  const isBack = key === "Escape" || key === "Backspace" || key === "BrowserBack" || key === "GoBack" || kCode === 27 || kCode === 4 || kCode === 466;
+  const isChUp = key === "ChannelUp" || key === "PageUp" || kCode === 166 || kCode === 33;
+  const isChDown = key === "ChannelDown" || key === "PageDown" || kCode === 167 || kCode === 34;
+  const isPlayPause = key === "MediaPlayPause" || kCode === 179 || kCode === 85;
+  const isFf = key === "MediaFastForward" || kCode === 228;
+  const isRew = key === "MediaRewind" || kCode === 227;
+  const isFullscreenKey = code === "KeyF" || key === "f" || key === "F";
+
+  const openModal = document.querySelector(".modal-backdrop.open");
+  if (openModal) {
+    if (isBack && !isTextInput) {
+      e.preventDefault();
+      toggleModal(openModal.id, false);
+      return;
+    }
+    const mItems = getModalFocusableItems(openModal);
+    if (!mItems.length) return;
+
+    if (isDown || isRight) {
+      if (isTextInput && (isLeft || isRight)) return;
+      e.preventDefault();
+      modalFocusIdx = (modalFocusIdx + 1) % mItems.length;
+      const nextEl = mItems[modalFocusIdx];
+      applyTvFocus(nextEl);
+      if (nextEl.classList.contains("s-tab")) {
+        nextEl.click();
+      }
+      return;
+    }
+
+    if (isUp || isLeft) {
+      if (isTextInput && (isLeft || isRight)) return;
+      e.preventDefault();
+      modalFocusIdx = (modalFocusIdx - 1 + mItems.length) % mItems.length;
+      const prevEl = mItems[modalFocusIdx];
+      applyTvFocus(prevEl);
+      if (prevEl.classList.contains("s-tab")) {
+        prevEl.click();
+      }
+      return;
+    }
+
+    if (isOk) {
+      const cur = mItems[modalFocusIdx] || document.activeElement;
+      if (cur && cur.tagName !== "INPUT" && cur.tagName !== "TEXTAREA") {
+        e.preventDefault();
+        cur.click();
+      }
+    }
+    return;
+  }
+
+  if (isTextInput && !isUp && !isDown && !isOk && !isBack) {
+    return;
+  }
+
+  if (isChUp) {
+    e.preventDefault();
+    stepChannelByOffset(-1);
+    return;
+  }
+
+  if (isChDown) {
+    e.preventDefault();
+    stepChannelByOffset(1);
+    return;
+  }
+
+  if (isPlayPause) {
+    e.preventDefault();
+    const vid = document.getElementById("player");
+    if (vid) {
+      if (vid.paused) vid.play().catch(() => {});
+      else vid.pause();
+    }
+    return;
+  }
+
+  if (isFf) {
+    e.preventDefault();
+    seekPlayerBySeconds(15);
+    return;
+  }
+
+  if (isRew) {
+    e.preventDefault();
+    if (prefs.rewRewindLive || (document.getElementById("player")?.duration || 0) > 0) {
+      seekPlayerBySeconds(-15);
+    }
+    return;
+  }
+
+  if (isFullscreenKey && !isTextInput) {
+    e.preventDefault();
+    togglePreviewFullscreen();
+    return;
+  }
+
+  if (isBack) {
+    if (isFullscreenActive()) {
+      e.preventDefault();
+      togglePreviewFullscreen();
+      return;
+    }
+    if (remoteZone === "CHANNELS") {
+      e.preventDefault();
+      remoteZone = "GROUPS";
+      syncRemoteZoneFocus();
+      return;
+    }
+    if (remoteZone === "GROUPS") {
+      e.preventDefault();
+      remoteZone = "RAIL";
+      syncRemoteZoneFocus();
+      return;
+    }
+    if (prefs.doubleBackToExit) {
+      const now = Date.now();
+      if (now - lastBackPressTime < 1500) {
+        window.close();
+      } else {
+        lastBackPressTime = now;
+      }
+    }
+    return;
+  }
+
+  if (isUp) {
+    e.preventDefault();
+    if (remoteZone === "RAIL") {
+      const items = getRailFocusableItems();
+      railFocusIdx = (railFocusIdx - 1 + items.length) % items.length;
+      applyTvFocus(items[railFocusIdx]);
+    } else if (remoteZone === "GROUPS") {
+      const items = getGroupFocusableItems();
+      if (items.length) {
+        groupFocusIdx = (groupFocusIdx - 1 + items.length) % items.length;
+        applyTvFocus(items[groupFocusIdx]);
+      }
+    } else {
+      const items = getChannelFocusableItems();
+      if (items.length) {
+        channelFocusIdx = (channelFocusIdx - 1 + items.length) % items.length;
+        applyTvFocus(items[channelFocusIdx]);
+      }
+    }
+    return;
+  }
+
+  if (isDown) {
+    e.preventDefault();
+    if (remoteZone === "RAIL") {
+      const items = getRailFocusableItems();
+      railFocusIdx = (railFocusIdx + 1) % items.length;
+      applyTvFocus(items[railFocusIdx]);
+    } else if (remoteZone === "GROUPS") {
+      const items = getGroupFocusableItems();
+      if (items.length) {
+        groupFocusIdx = (groupFocusIdx + 1) % items.length;
+        applyTvFocus(items[groupFocusIdx]);
+      }
+    } else {
+      const items = getChannelFocusableItems();
+      if (items.length) {
+        channelFocusIdx = (channelFocusIdx + 1) % items.length;
+        applyTvFocus(items[channelFocusIdx]);
+      }
+    }
+    return;
+  }
+
+  if (isLeft) {
+    e.preventDefault();
+    if (remoteZone === "CHANNELS") {
+      if (prefs.leftRightSeekCatchup || prefs.leftRewindLive) {
+        seekPlayerBySeconds(-10);
+      } else {
+        remoteZone = "GROUPS";
+        syncRemoteZoneFocus();
+      }
+    } else if (remoteZone === "GROUPS") {
+      remoteZone = "RAIL";
+      setRailState(true);
+      syncRemoteZoneFocus();
+    }
+    return;
+  }
+
+  if (isRight) {
+    e.preventDefault();
+    if (remoteZone === "RAIL") {
+      remoteZone = "GROUPS";
+      setRailState(false);
+      syncRemoteZoneFocus();
+    } else if (remoteZone === "GROUPS") {
+      remoteZone = "CHANNELS";
+      syncRemoteZoneFocus();
+    } else if (remoteZone === "CHANNELS" && prefs.leftRightSeekCatchup) {
+      seekPlayerBySeconds(10);
+    }
+    return;
+  }
+
+  if (isOk) {
+    e.preventDefault();
+    if (remoteZone === "RAIL") {
+      const items = getRailFocusableItems();
+      const btn = items[railFocusIdx];
+      if (btn) btn.click();
+    } else if (remoteZone === "GROUPS") {
+      const items = getGroupFocusableItems();
+      const btn = items[groupFocusIdx];
+      if (btn) {
+        btn.click();
+        remoteZone = "CHANNELS";
+        channelFocusIdx = 0;
+        syncRemoteZoneFocus();
+      }
+    } else {
+      const items = getChannelFocusableItems();
+      const row = items[channelFocusIdx];
+      if (row) row.click();
+    }
+  }
+}
+
+function bindEvents() {
+  const player = document.getElementById("player");
+  const previewBox = document.getElementById("previewVideoBox");
+
+  bindRailSlideControls();
+
+  const openSettingsBtn = document.getElementById("openSettingsBtn");
+  if (openSettingsBtn) {
+    openSettingsBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openSettingsDialog("PLAYLISTS");
+    });
+  }
+
+  document.querySelectorAll(".rail-btn").forEach((btn, idx) => {
+    btn.setAttribute("tabindex", "-1");
+    btn.addEventListener("click", (e) => {
+      railFocusIdx = idx;
+      const sec = btn.getAttribute("data-section");
+      if (sec === "SETTINGS") {
+        e.preventDefault();
+        e.stopPropagation();
+        openSettingsDialog("PLAYLISTS");
+        return;
+      }
+
+      document.querySelectorAll("#railNav .rail-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentSection = sec;
+      selectedGroupKey = "ALL";
+      groupFocusIdx = 0;
+      channelFocusIdx = 0;
+      renderGroupsColumn();
+    });
+  });
+
+  document.getElementById("btnToggleActiveFav").addEventListener("click", () => {
+    if (!activeChannel || !activeChannel.url) return;
+    const idx = favoriteUrls.indexOf(activeChannel.url);
+    if (idx > -1) favoriteUrls.splice(idx, 1);
+    else favoriteUrls.push(activeChannel.url);
+    saveJson(STORAGE_KEYS.FAVS, favoriteUrls);
+    updateProgramInfoPanel(activeChannel);
+    renderGroupsColumn();
+  });
+
+  const unlockAudio = () => {
+    if (pendingUnmuteOnGesture && player) {
+      player.muted = false;
+      pendingUnmuteOnGesture = false;
+      player.play().catch(() => {});
+    }
+  };
+  document.addEventListener("pointerdown", unlockAudio, { passive: true });
+  document.addEventListener("touchstart", unlockAudio, { passive: true });
+
+  previewBox.addEventListener("dblclick", togglePreviewFullscreen);
+  previewBox.addEventListener("touchend", (e) => {
+    const now = Date.now();
+    if (now - lastTapTime < 300) {
+      e.preventDefault();
+      lastTapTime = 0;
+      togglePreviewFullscreen();
+    } else {
+      lastTapTime = now;
+    }
+  }, { passive: false });
+
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) previewBox.classList.remove("fullscreen-box");
+  });
+
+  document.getElementById("btnRetryStream").addEventListener("click", () => {
+    if (!currentStreamUrl) return;
+    document.getElementById("diagnosticsOverlay").style.display = "none";
+    startVideoPlayback(player, currentStreamUrl);
+  });
+
+  document.getElementById("btnCopyStream").addEventListener("click", () => {
+    if (!currentStreamUrl || !navigator.clipboard?.writeText) return;
+    navigator.clipboard.writeText(currentStreamUrl).then(() => {
+      const b = document.getElementById("btnCopyStream");
+      const orig = b.textContent;
+      b.textContent = "Kopyalandı";
+      setTimeout(() => { b.textContent = orig; }, 1800);
+    });
+  });
+
+  document.getElementById("btnDismissDiag").addEventListener("click", () => {
+    document.getElementById("diagnosticsOverlay").style.display = "none";
+  });
+
+  document.querySelectorAll("#settingsTabs .s-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      renderSettingsTab(tab.getAttribute("data-stab"));
+      setTimeout(() => syncRemoteZoneFocus(), 20);
+    });
+  });
+
+  document.querySelectorAll("[data-close-modal]").forEach(btn => {
+    btn.addEventListener("click", () => toggleModal(btn.getAttribute("data-close-modal"), false));
+  });
+
+  document.querySelectorAll(".modal-backdrop").forEach(bg => {
+    bg.addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) toggleModal(bg.id, false);
+    });
+  });
+
+  document.addEventListener("keydown", handleRemoteKeyDown, true);
+}
+
+(function init() {
+  playlists = loadJson(STORAGE_KEYS.PLAYLISTS, []);
+  activePlaylistId = loadJson(STORAGE_KEYS.ACTIVE_PL, "");
+  favoriteUrls = loadJson(STORAGE_KEYS.FAVS, []);
+  prefs = { ...prefs, ...loadJson(STORAGE_KEYS.PREFS, {}) };
+
+  bindEvents();
+  setRailState(prefs.railExpanded);
+  applyAppearancePrefs();
+  renderGroupsColumn();
+  syncRemoteZoneFocus();
+
+  if (prefs.epgUrl) loadXmltvEpg(prefs.epgUrl);
+
+  const initialPl = playlists.find(p => p.id === activePlaylistId) || playlists[0] || null;
+  if (initialPl && prefs.autoStartLastChannel) {
+    loadPlaylist(initialPl, true);
+  }
+})();
+</script>
+</body>
+</html>
